@@ -118,9 +118,13 @@ echo "  URL:      ${SERVICE_URL}"
 echo "  Revisión: ${LATEST_REVISION}"
 echo "  Digest:   ${IMAGE_DIGEST}"
 
+# Si CLOUD_RUN_ID_TOKEN ya viene en el entorno (p. ej. emitido desde ADC con
+# scripts/adc_id_token.py), se usa tal cual. Si no, se pide a gcloud.
 # Nota: las cuentas de usuario en gcloud no admiten --audiences en print-identity-token;
 # las cuentas de servicio sí. Probamos primero con --audiences y caemos al token por defecto.
-if TOKEN="$(gcloud auth print-identity-token --audiences="${SERVICE_URL}" 2>/dev/null)"; then
+if [[ -n "${CLOUD_RUN_ID_TOKEN:-}" ]]; then
+  :
+elif TOKEN="$(gcloud auth print-identity-token --audiences="${SERVICE_URL}" 2>/dev/null)"; then
   CLOUD_RUN_ID_TOKEN="${TOKEN}"
 else
   CLOUD_RUN_ID_TOKEN="$(gcloud auth print-identity-token)"
