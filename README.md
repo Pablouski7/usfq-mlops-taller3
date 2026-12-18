@@ -4,7 +4,7 @@
 
 Este repositorio lleva a la nube el servicio reproducible de pronóstico semanal de afectación vial por cantón desarrollado en los Talleres 1 y 2. Mantiene una **arquitectura híbrida**: el entrenamiento, el versionamiento de datos con **DVC** y el registro en **MLflow** permanecen en entorno local (sin exponer datos crudos ni el store de MLflow en Git ni en el contenedor), mientras que el **bundle determinista del release** se almacena en **Google Cloud Storage (GCS) privado**, se verifica criptográficamente por **SHA-256** desde **GitHub Actions** con **Workload Identity Federation (WIF, sin llaves JSON)**, se construye y publica en **Artifact Registry** y se despliega en **Google Cloud Run autenticado por digest inmutable (`@sha256:...`)**.
 
-> **Nota de trazabilidad del release:** todos los scripts y workflows leen dinámicamente el modelo, el número de versión (`v<N>`), los hashes y la ruta en GCS desde [`release/manifest.json`](release/manifest.json), sin fijar `v1` o `v2` en duro. El servicio desplegado en Cloud Run sirve `afectacion-vial-canton-semana` `v1` (`run_id` `78aee2dab9374a2985facd0627a1451e`) desde [`https://taller3-api-xmovolkgva-uc.a.run.app`](https://taller3-api-xmovolkgva-uc.a.run.app) (revisión `taller3-api-00002-zpk`, desplegada por digest inmutable en el run de CD [`50244773754`](https://github.com/Pablouski7/usfq-mlops-taller3/actions/runs/50244773754)).
+> **Nota de trazabilidad del release:** todos los scripts y workflows leen dinámicamente el modelo, el número de versión (`v<N>`), los hashes y la ruta en GCS desde [`release/manifest.json`](release/manifest.json), sin fijar `v1` o `v2` en duro. El servicio desplegado en Cloud Run sirve `afectacion-vial-canton-semana` **`v2` (`@candidate`, `61` features SGR-only)** (`run_id` `70a4ccd3ed7b461c8128651649b5bb17`) desde [`https://taller3-api-xmovolkgva-uc.a.run.app`](https://taller3-api-xmovolkgva-uc.a.run.app) (revisión `taller3-api-00003-k9g`, desplegada por digest inmutable en el run de CD [`50361215291`](https://github.com/Pablouski7/usfq-mlops-taller3/actions/runs/50361215291); revisión anterior `v1` `taller3-api-00002-zpk` conservada para rollback).
 
 ---
 
@@ -13,8 +13,8 @@ Este repositorio lleva a la nube el servicio reproducible de pronóstico semanal
 | Criterio (Taller 3, 100 pts) | Puntos | Implementación, evidencia y documentación |
 |---|---:|---|
 | **Release y almacenamiento** | 20 | [`scripts/build_bundle.py`](scripts/build_bundle.py) (`.tar.gz` determinista + `bundle_manifest.json` con SHA-256 por archivo y del tar), [`scripts/publish_bundle.sh`](scripts/publish_bundle.sh) (subida a GCS privado con metadata SHA-256), [`scripts/fetch_and_verify_bundle.py`](scripts/fetch_and_verify_bundle.py) (descarga y validación estricta), [`tests/test_bundle.py`](tests/test_bundle.py) y sección *Release, GCS privado y linaje* |
-| **CI** | 20 | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) (Python 3.12 con caché `pip`, `requirements-serve.txt`, verificación de `release/`, `pytest -m "not data and not mlflow"` y `docker build` sin push ni secretos), markers en [`pyproject.toml`](pyproject.toml), run verde [`50244542786`](https://github.com/Pablouski7/usfq-mlops-taller3/actions/runs/50244542786) |
-| **CD** | 25 | [`.github/workflows/cd.yml`](.github/workflows/cd.yml) (WIF sin llaves con `google-github-actions/auth@v2`, descarga y validación de bundle desde GCS, pruebas de contrato, build + push a Artifact Registry por git SHA, resolución de digest `@sha256:...`, despliegue en Cloud Run por digest, smoke autenticado con ID token y artefacto de evidencias), run verde [`50244773754`](https://github.com/Pablouski7/usfq-mlops-taller3/actions/runs/50244773754) (`2m21s`) y artefacto en [`evidence/cloud/cd_run_50244773754/cd-smoke-and-lineage-1/`](evidence/cloud/cd_run_50244773754/cd-smoke-and-lineage-1/) |
+| **CI** | 20 | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) (Python 3.12 con caché `pip`, `requirements-serve.txt`, verificación de `release/`, `pytest -m "not data and not mlflow"` y `docker build` sin push ni secretos), markers en [`pyproject.toml`](pyproject.toml), run verde [`50361215218`](https://github.com/Pablouski7/usfq-mlops-taller3/actions/runs/50361215218) (previo `v1`: [`50244542786`](https://github.com/Pablouski7/usfq-mlops-taller3/actions/runs/50244542786)) |
+| **CD** | 25 | [`.github/workflows/cd.yml`](.github/workflows/cd.yml) (WIF sin llaves con `google-github-actions/auth@v2`, descarga y validación de bundle desde GCS, pruebas de contrato, build + push a Artifact Registry por git SHA, resolución de digest `@sha256:...`, despliegue en Cloud Run por digest, smoke autenticado con ID token y artefacto de evidencias), run verde [`50361215291`](https://github.com/Pablouski7/usfq-mlops-taller3/actions/runs/50361215291) y artefacto en [`evidence/cloud/cd_run_50361215291/cd-smoke-and-lineage-2/`](evidence/cloud/cd_run_50361215291/cd-smoke-and-lineage-2/) |
 | **Servicio en la nube** | 25 | Cloud Run `taller3-api` en `us-central1` (`https://taller3-api-xmovolkgva-uc.a.run.app`, `--no-allow-unauthenticated`, `run-runtime`, `$PORT`), [`scripts/smoke_test.py`](scripts/smoke_test.py), [`scripts/cloud_evidence.sh`](scripts/cloud_evidence.sh), acceso autorizado al docente (`roles/run.invoker`), evidencias locales en [`evidence/local/`](evidence/local/) y nube en [`evidence/cloud/`](evidence/cloud/) (`7/7 PASS`) |
 | **Escalabilidad y operación** | 10 | [`scripts/load_test.py`](scripts/load_test.py) (`asyncio` + `httpx`, concurrencias `1/5/10/20`, `p50/p95/p99`, errores y throughput), análisis de concurrencia y escalado, estimación de costos en `us-central1`, procedimiento de rollback y arquitectura híbrida con diagrama |
 
@@ -96,17 +96,18 @@ Git commit (GITHUB_SHA)
         ──► Respuesta GET /health y POST /predict (model_version, run_id, model_sha256)
 ```
 
-| Eslabón del linaje | Valor verificado en despliegue (`v1`) |
+| Eslabón del linaje | Valor verificado en despliegue (`v2` actual) |
 |---|---|
-| Commit desplegado en nube | `d7b2774fedad4fea3636d26d7e9745f6594fd535` (etiqueta Cloud Run `git-sha=d7b2774fedad`) |
-| Run de CI verde | [`50244542786`](https://github.com/Pablouski7/usfq-mlops-taller3/actions/runs/50244542786) (`29 passed`, build Docker sin push) |
-| Run de CD verde | [`50244773754`](https://github.com/Pablouski7/usfq-mlops-taller3/actions/runs/50244773754) (`workflow_dispatch`, `2m21s`, [`deploy_lineage.json`](evidence/cloud/cd_run_50244773754/cd-smoke-and-lineage-1/deploy_lineage.json)) |
-| Bundle en GCS privado | `gs://usfq-mlops-t3-ph-releases/releases/afectacion-vial-canton-semana/v1/release-v1.tar.gz` (`152427 bytes`, [`bundle_summary.json`](evidence/cloud/cd_run_50244773754/cd-smoke-and-lineage-1/bundle_summary.json)) |
-| SHA-256 del bundle (`tar.gz`) | `1a6ae2083223e4f1d055f422c83eb02cc2905c29bc452e64436ce8f6cebe7300` |
-| Imagen en Artifact Registry (por digest) | `us-central1-docker.pkg.dev/usfq-mlops-t3-ph/taller3/taller3-api@sha256:1807cec13c2ffe45db8c8c703b67503de191f8251887449d39c6d6b7ec4af68e` (manifiesto `linux/amd64` resuelto en revisión: `sha256:d9f42b9887f954da7d50be43612c04e3c7e8f364907573a80e2b259a361cafe8`) |
-| Revisión y URL de Cloud Run | `taller3-api-00002-zpk` (`100%` tráfico) · `https://taller3-api-xmovolkgva-uc.a.run.app` ([`service_summary.json`](evidence/cloud/service_summary.json)) |
-| Modelo registrado, versión y MLflow `run_id` | `afectacion-vial-canton-semana` `v1` (`@candidate`, `run_id` `78aee2dab9374a2985facd0627a1451e`) |
-| SHA-256 de `model.joblib` | `48c4e404964ac9769888d2172ef49a783d05b879a84fbbbbbc6bcafad47289bf` |
+| Commit desplegado en nube | `3835ab448b92b99a2a9a6a63518187055ccd0c0f` (etiqueta Cloud Run `git-sha=3835ab448b92`, `model-version=v2`) |
+| Run de CI verde | [`50361215218`](https://github.com/Pablouski7/usfq-mlops-taller3/actions/runs/50361215218) (`33 passed`, build Docker sin push) |
+| Run de CD verde | [`50361215291`](https://github.com/Pablouski7/usfq-mlops-taller3/actions/runs/50361215291) ([`deploy_lineage.json`](evidence/cloud/cd_run_50361215291/cd-smoke-and-lineage-2/deploy_lineage.json)) |
+| Bundle en GCS privado | `gs://usfq-mlops-t3-ph-releases/releases/afectacion-vial-canton-semana/v2/release-v2.tar.gz` (`277910 bytes`, [`bundle_summary.json`](evidence/cloud/cd_run_50361215291/cd-smoke-and-lineage-2/bundle_summary.json)) |
+| SHA-256 del bundle (`tar.gz`) | `8f205068ec01db7c43cd048fc38f7f6c1f7834e082ab8f0e086c191daa72c7d4` |
+| Imagen en Artifact Registry (por digest) | `us-central1-docker.pkg.dev/usfq-mlops-t3-ph/taller3/taller3-api@sha256:295e15456e923f5bea2be75377af316d94ecf5c41e59483154e1eefb4b70d364` (manifiesto `linux/amd64` resuelto en revisión: `sha256:ac20fcd08d46cef4a018d5d57ca31fb008af18047f5fa322146b1ba0e11a0b31`) |
+| Revisión y URL de Cloud Run | `taller3-api-00003-k9g` (`100%` tráfico) · `https://taller3-api-xmovolkgva-uc.a.run.app` ([`service_summary.json`](evidence/cloud/service_summary.json)) |
+| Modelo registrado, versión y MLflow `run_id` | `afectacion-vial-canton-semana` `v2` (`@candidate`, `run_id` `70a4ccd3ed7b461c8128651649b5bb17`, `61` features SGR-only) |
+| SHA-256 de `model.joblib` | `3dbd8a9a1ffa63d4eedf5b4f173c8ef77971e0581e6220c29a69307e8369192d` |
+| Despliegue previo (`v1` rollback) | Revisión `taller3-api-00002-zpk` (`git-sha=d7b2774fedad`, run CD [`50244773754`](https://github.com/Pablouski7/usfq-mlops-taller3/actions/runs/50244773754), bundle `v1` `1a6ae208...`, digest `@sha256:1807cec1...`, [`cd_run_50244773754`](evidence/cloud/cd_run_50244773754/cd-smoke-and-lineage-1/deploy_lineage.json)) |
 
 ---
 
@@ -139,7 +140,7 @@ Se dispara en `push` a `main` sobre rutas relevantes (`app/**`, `release/manifes
 6. **Smoke tests autenticados:** emite un OIDC ID token con `google-github-actions/auth@v2` (`token_format: id_token`, `id_token_audience: <SERVICE_URL>`) y ejecuta `scripts/smoke_test.py --require-auth`, comprobando rechazo sin token (`401`/`403`), `/health` (`200` + versión/SHA-256), `/predict` válido (`200`), `/predict` inválido (`422`), `/predict/canton` (`200`) y cantón inexistente (`404`).
 7. **Artefactos de evidencia:** guarda `bundle_summary.json`, `deploy_lineage.json`, `smoke_cloud.json` y `smoke_cloud.md` como artefacto del workflow (`actions/upload-artifact@v4`).
 
-- **Bootstrap de permisos mínimos y ejecución real de CD:** antes del primer despliegue desde GitHub Actions se creó el servicio `taller3-api` con la imagen base `us-docker.pkg.dev/cloudrun/container/hello` (revisión `taller3-api-00001-52s`, `--no-allow-unauthenticated`, rechazando `403` sin token) con el único objetivo de asignar `roles/run.invoker` a `gh-deployer` **acotado al servicio** (evitando conceder `roles/run.invoker` a nivel de proyecto; ver [`evidence/cloud/iam_policy.json`](evidence/cloud/iam_policy.json) y [`evidence/cloud/revisions.json`](evidence/cloud/revisions.json)). A continuación, el workflow CD (run [`50244773754`](https://github.com/Pablouski7/usfq-mlops-taller3/actions/runs/50244773754), `workflow_dispatch`, `2m21s`) completó el despliegue real por digest (`taller3-api-00002-zpk`) y los smoke tests autenticados `7/7 PASS` (artefacto archivado en [`evidence/cloud/cd_run_50244773754/cd-smoke-and-lineage-1/`](evidence/cloud/cd_run_50244773754/cd-smoke-and-lineage-1/)).
+- **Bootstrap de permisos mínimos y ejecución real de CD:** inicialmente se creó el servicio `taller3-api` con la imagen base (`taller3-api-00001-52s`, `--no-allow-unauthenticated`) para acotar `roles/run.invoker` a `gh-deployer` sobre el servicio ([`evidence/cloud/iam_policy.json`](evidence/cloud/iam_policy.json) y [`evidence/cloud/revisions.json`](evidence/cloud/revisions.json)). Posteriormente el CD publicó `v1` (`taller3-api-00002-zpk`, run [`50244773754`](https://github.com/Pablouski7/usfq-mlops-taller3/actions/runs/50244773754)) y promovió **`v2`** en el run [`50361215291`](https://github.com/Pablouski7/usfq-mlops-taller3/actions/runs/50361215291) creando la revisión **`taller3-api-00003-k9g`** por digest con smoke tests `7/7 PASS` ([`evidence/cloud/cd_run_50361215291/cd-smoke-and-lineage-2/`](evidence/cloud/cd_run_50361215291/cd-smoke-and-lineage-2/)).
 
 ---
 
@@ -147,19 +148,19 @@ Se dispara en `push` a `main` sobre rutas relevantes (`app/**`, `release/manifes
 
 ### Resultados de smoke tests
 
-- **Contenedor local (`PORT=8080`, [`evidence/local/smoke_local.md`](evidence/local/smoke_local.md)):** `6/6 PASS` contra `taller3-api:local` (`151 MB` comprimida / `658 MB` en disco, [`evidence/local/docker_info.txt`](evidence/local/docker_info.txt)):
-  - `GET /health` → `200` (`3.41 ms`, `afectacion-vial-canton-semana v1`, `64` features, `sha256=48c4e404964a...`)
-  - `POST /predict` válido (`input_example[0]`) → `200` (`38.45 ms`, `pred=0`, `prob=0.001596`, `v1`)
-  - `POST /predict` inválido (`{}` y `y_lag1=-1.0`) → `422` (`2.67 ms` / `1.47 ms`)
-  - `POST /predict/canton` (`Quito`) → `200` (`32.05 ms`, `semana=2026-08-31`, `prob=0.116380`)
-  - `POST /predict/canton` inexistente → `404` (`2.79 ms`)
-- **Cloud Run (`taller3-api`, `us-central1`, `https://taller3-api-xmovolkgva-uc.a.run.app`):** **`7/7 PASS`** tanto en el paso de verificación automática del CD ([`cd_run_50244773754/.../smoke_cloud.md`](evidence/cloud/cd_run_50244773754/cd-smoke-and-lineage-1/smoke_cloud.md)) como en la auditoría externa con [`scripts/cloud_evidence.sh`](scripts/cloud_evidence.sh) ([`evidence/cloud/smoke_cloud.md`](evidence/cloud/smoke_cloud.md)):
-  - `GET /health` sin token → `403` (`427.86 ms`; acceso no autenticado rechazado por Cloud Run)
-  - `GET /health` con ID token → `200` (`113.74 ms`, `afectacion-vial-canton-semana v1`, `64` features, `sha256=48c4e404964a...`)
-  - `POST /predict` válido (`input_example[0]`) → `200` (`139.95 ms`, `pred=0`, `prob=0.0015955824758159013`, `v1`, idéntico bit a bit al contenedor local)
-  - `POST /predict` inválido (`{}` y `y_lag1=-1.0`) → `422` (`106.10 ms` / `101.29 ms`)
-  - `POST /predict/canton` (`Quito`) → `200` (`132.28 ms`, `semana=2026-08-31`, `prob=0.11637958321617337`, idéntico al contenedor local)
-  - `POST /predict/canton` inexistente → `404` (`100.59 ms`)
+- **Contenedor en Pandora (`PORT=8080`, [`evidence/local/smoke_local.md`](evidence/local/smoke_local.md)):** `6/6 PASS` contra `taller3-api:ci` (`468 MB` en disco, [`evidence/local/docker_info.txt`](evidence/local/docker_info.txt)):
+  - `GET /health` → `200` (`3.58 ms`, `afectacion-vial-canton-semana v2`, `61` features, `sha256=3dbd8a9a1ffa...`)
+  - `POST /predict` válido (`input_example[0]`) → `200` (`59.34 ms`, `pred=0`, `prob=0.001049029865870932`, `v2`)
+  - `POST /predict` inválido (`{}` y `y_lag1=-1.0`) → `422` (`2.79 ms` / `1.69 ms`)
+  - `POST /predict/canton` (`Quito`) → `200` (`29.66 ms`, `semana=2026-08-31`, `prob=0.22429622100958416`)
+  - `POST /predict/canton` inexistente → `404` (`1.89 ms`)
+- **Cloud Run (`taller3-api`, `us-central1`, `https://taller3-api-xmovolkgva-uc.a.run.app`):** **`7/7 PASS`** tanto en el paso de verificación automática del CD ([`cd_run_50361215291/.../smoke_cloud.md`](evidence/cloud/cd_run_50361215291/cd-smoke-and-lineage-2/smoke_cloud.md)) como en la auditoría externa con [`scripts/cloud_evidence.sh`](scripts/cloud_evidence.sh) ([`evidence/cloud/smoke_cloud.md`](evidence/cloud/smoke_cloud.md)):
+  - `GET /health` sin token → `403` (`450.52 ms`; acceso no autenticado rechazado por Cloud Run)
+  - `GET /health` con ID token → `200` (`303.94 ms`, `afectacion-vial-canton-semana v2`, `61` features, `sha256=3dbd8a9a1ffa...`)
+  - `POST /predict` válido (`input_example[0]`) → `200` (`206.24 ms`, `pred=0`, `prob=0.001049029865870932`, `v2`, idéntico bit a bit al contenedor en Pandora)
+  - `POST /predict` inválido (`{}` y `y_lag1=-1.0`) → `422` (`255.87 ms` / `203.62 ms`)
+  - `POST /predict/canton` (`Quito`) → `200` (`204.26 ms`, `semana=2026-08-31`, `prob=0.22429622100958427`)
+  - `POST /predict/canton` inexistente → `404` (`205.55 ms`)
 
 ### Acceso autorizado al docente
 
@@ -202,41 +203,41 @@ curl -sS -i -X POST "${SERVICE_URL}/predict" \
 
 ## Pruebas de carga, concurrencia y escalado
 
-### Evidencia medida en contenedor local (`PORT=8080`, `POST /predict`)
+### Evidencia medida en contenedor en Pandora (`PORT=8080`, `POST /predict`, `v2`)
 
-Ejecución de [`scripts/load_test.py`](scripts/load_test.py) (`N=80` peticiones por nivel, `320` peticiones totales, calentamiento de 3 peticiones: `81.53 ms`, `56.02 ms`, `40.47 ms`; detalle en [`evidence/local/load_local.json`](evidence/local/load_local.json) y [`evidence/local/load_local.md`](evidence/local/load_local.md)):
-
-| Concurrencia | Peticiones | Errores | Tasa error (%) | Throughput (req/s) | p50 (ms) | p95 (ms) | p99 (ms) | Media (ms) |
-|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 1 | 80 | 0 | 0.00% | 26.87 | 34.93 | 48.95 | 69.56 | 37.16 |
-| 5 | 80 | 0 | 0.00% | 18.78 | 258.95 | 419.47 | 475.56 | 264.52 |
-| 10 | 80 | 0 | 0.00% | 16.86 | 589.33 | 894.39 | 982.00 | 585.54 |
-| 20 | 80 | 0 | 0.00% | 20.91 | 925.75 | 1461.54 | 1560.12 | 933.31 |
-
-### Evidencia medida en Cloud Run (`us-central1`, `POST /predict`)
-
-Ejecución autenticada de [`scripts/load_test.py`](scripts/load_test.py) contra `https://taller3-api-xmovolkgva-uc.a.run.app/predict` (`N=80` peticiones por nivel, `320` peticiones totales, calentamiento de 3 peticiones: `254.96 ms`, `145.06 ms`, `146.23 ms`; detalle en [`evidence/cloud/load_cloud.json`](evidence/cloud/load_cloud.json) y [`evidence/cloud/load_cloud.md`](evidence/cloud/load_cloud.md)):
+Ejecución de [`scripts/load_test.py`](scripts/load_test.py) (`N=80` peticiones por nivel, `320` peticiones totales, calentamiento de 3 peticiones: `50.91 ms`, `28.87 ms`, `28.26 ms`; detalle en [`evidence/local/load_local.json`](evidence/local/load_local.json) y [`evidence/local/load_local.md`](evidence/local/load_local.md)):
 
 | Concurrencia | Peticiones | Errores | Tasa error (%) | Throughput (req/s) | p50 (ms) | p95 (ms) | p99 (ms) | Media (ms) |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 1 | 80 | 0 | 0.00% | 6.75 | 143.06 | 186.73 | 226.36 | 148.14 |
-| 5 | 80 | 0 | 0.00% | 13.81 | 373.94 | 496.19 | 542.73 | 354.92 |
-| 10 | 80 | 0 | 0.00% | 7.20 | 409.63 | 8538.11 | 10307.33 | 1343.99 |
-| 20 | 80 | 0 | 0.00% | 33.46 | 669.13 | 860.85 | 918.68 | 571.60 |
+| 1 | 80 | 0 | 0.00% | 32.73 | 29.41 | 32.94 | 53.60 | 30.53 |
+| 5 | 80 | 0 | 0.00% | 23.61 | 203.47 | 291.12 | 319.81 | 210.48 |
+| 10 | 80 | 0 | 0.00% | 20.83 | 489.10 | 639.08 | 671.20 | 475.70 |
+| 20 | 80 | 0 | 0.00% | 20.05 | 942.52 | 1271.08 | 1277.71 | 952.71 |
+
+### Evidencia medida en Cloud Run (`us-central1`, `POST /predict`, `v2`)
+
+Ejecución autenticada de [`scripts/load_test.py`](scripts/load_test.py) contra `https://taller3-api-xmovolkgva-uc.a.run.app/predict` (`N=80` peticiones por nivel, `320` peticiones totales, calentamiento de 3 peticiones: `960.87 ms`, `202.89 ms`, `204.93 ms`; detalle en [`evidence/cloud/load_cloud.json`](evidence/cloud/load_cloud.json) y [`evidence/cloud/load_cloud.md`](evidence/cloud/load_cloud.md)):
+
+| Concurrencia | Peticiones | Errores | Tasa error (%) | Throughput (req/s) | p50 (ms) | p95 (ms) | p99 (ms) | Media (ms) |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 80 | 0 | 0.00% | 6.92 | 135.92 | 204.68 | 241.26 | 144.50 |
+| 5 | 80 | 0 | 0.00% | 16.34 | 300.51 | 404.95 | 473.56 | 300.22 |
+| 10 | 80 | 0 | 0.00% | 7.45 | 409.04 | 8371.43 | 9783.51 | 1135.90 |
+| 20 | 80 | 0.00% | 0.00% | 30.25 | 761.63 | 967.71 | 1139.94 | 629.36 |
 
 ### Comparación local vs Cloud Run y análisis de concurrencia/escalado
 
-| Concurrencia | Throughput local (req/s) | Throughput Cloud Run (req/s) | p50 local / nube (ms) | p95 local / nube (ms) | Errores (local / nube) |
+| Concurrencia | Throughput Pandora (req/s) | Throughput Cloud Run (req/s) | p50 Pandora / nube (ms) | p95 Pandora / nube (ms) | Errores (Pandora / nube) |
 |---:|---:|---:|---:|---:|---:|
-| 1 | 26.87 | 6.75 | 34.93 / 143.06 | 48.95 / 186.73 | 0% / 0% |
-| 5 | 18.78 | 13.81 | 258.95 / 373.94 | 419.47 / 496.19 | 0% / 0% |
-| 10 | 16.86 | 7.20 | 589.33 / 409.63 | 894.39 / 8538.11 | 0% / 0% |
-| 20 | 20.91 | **33.46** | 925.75 / **669.13** | 1461.54 / **860.85** | 0% / 0% |
+| 1 | 32.73 | 6.92 | 29.41 / 135.92 | 32.94 / 204.68 | 0% / 0% |
+| 5 | 23.61 | 16.34 | 203.47 / 300.51 | 291.12 / 404.95 | 0% / 0% |
+| 10 | 20.83 | 7.45 | 489.10 / 409.04 | 639.08 / 8371.43 | 0% / 0% |
+| 20 | 20.05 | **30.25** | 942.52 / **761.63** | 1271.08 / **967.71** | 0% / 0% |
 
 - **Configuración elegida:** `--cpu=1 --memory=512Mi --concurrency=20 --min-instances=0 --max-instances=3`.
-- **Latencia base y efecto de red (`c=1` y `c=5`):** en una sola instancia local la inferencia `POST /predict` (`DataFrame` + `VotingClassifier` en `scikit-learn`, acotada por CPU en un proceso `uvicorn`) tarda `p50 = 34.93 ms`. En Cloud Run (`us-central1`), `c=1` marca `p50 = 143.06 ms` porque suma ~105 ms de latencia de red ida y vuelta (RTT desde Ecuador a Iowa) más la validación TLS/OIDC.
-- **Cola de latencia en `c=10` (`p95 = 8.54 s`, `p99 = 10.31 s`, `max = 10.74 s`):** bajo concurrencia sostenida `c=10`, la utilización de CPU de la primera instancia superó el umbral de autoescalado de Cloud Run y el servicio lanzó instancias adicionales desde cero (*cold start* de Python + `scikit-learn` + carga de `model.joblib` y verificación SHA-256 en `lifespan`). Durante ese arranque en frío un subconjunto de peticiones hizo cola varios segundos, elevando `p95` y `p99` y reduciendo el throughput medio del tramo `c=10` a `7.20 req/s`, aunque la mediana se mantuvo en `409.63 ms` y **no se produjo ningún error (`0.00%`)**.
-- **Ganancia de escalado horizontal en `c=20`:** inmediatamente después, con las instancias ya calientes en paralelo (hasta `--max-instances=3`), Cloud Run superó al contenedor local único tanto en rendimiento (`33.46 req/s` vs `20.91 req/s`, **+60%**) como en latencia (`p50 = 669.13 ms` vs `925.75 ms`, `p95 = 860.85 ms` vs `1461.54 ms`, **-41%**), confirmando el beneficio del escalado horizontal y el compromiso esperado de `--min-instances=0` (costo `$0.00` en reposo a cambio de *cold starts* ocasionales en picos; en un servicio con SLA estricto de cola se mitigaría con `--min-instances=1`).
+- **Latencia base y efecto de red (`c=1` y `c=5`):** en una sola instancia en Pandora la inferencia `POST /predict` (`DataFrame` + `VotingClassifier` en `scikit-learn`, acotada por CPU en un proceso `uvicorn`) tarda `p50 = 29.41 ms`. En Cloud Run (`us-central1`), `c=1` marca `p50 = 135.92 ms` porque suma ~105 ms de latencia de red ida y vuelta (RTT desde Ecuador a Iowa) más la validación TLS/OIDC.
+- **Cola de latencia en `c=10` (`p95 = 8.37 s`, `p99 = 9.78 s`, `max = 9.86 s`):** bajo concurrencia sostenida `c=10`, la utilización de CPU de la primera instancia superó el umbral de autoescalado de Cloud Run y el servicio lanzó instancias adicionales desde cero (*cold start* de Python + `scikit-learn` + carga de `model.joblib` y verificación SHA-256 en `lifespan`). Durante ese arranque en frío un subconjunto de peticiones hizo cola varios segundos, elevando `p95` y `p99` y reduciendo el throughput medio del tramo `c=10` a `7.45 req/s`, aunque la mediana se mantuvo en `409.04 ms` y **no se produjo ningún error (`0.00%`)**.
+- **Ganancia de escalado horizontal en `c=20`:** inmediatamente después, con las instancias ya calientes en paralelo (hasta `--max-instances=3`), Cloud Run superó al contenedor único tanto en rendimiento (`30.25 req/s` vs `20.05 req/s`, **+51%**) como en latencia (`p50 = 761.63 ms` vs `942.52 ms`, `p95 = 967.71 ms` vs `1271.08 ms`, **-24%**), confirmando el beneficio del escalado horizontal y el compromiso esperado de `--min-instances=0` (costo `$0.00` en reposo a cambio de *cold starts* ocasionales en picos; en un servicio con SLA estricto de cola se mitigaría con `--min-instances=1`).
 
 ---
 
@@ -247,8 +248,8 @@ Tarifas públicas oficiales de Google Cloud para la región **`us-central1` (Iow
 | Servicio (`us-central1`) | Cuota gratuita mensual (Free Tier) | Tarifa estándar sobre cuota | Uso estimado del taller (académico) | Costo mensual estimado |
 |---|---|---|---|---:|
 | **Cloud Run** (facturación por petición, `1 vCPU`, `512 MiB`, `min-instances=0`) | `2,000,000` peticiones, `180,000` vCPU-s, `360,000` GiB-s | `$0.40 / 1M` req · `$0.000024 / vCPU-s` · `$0.0000025 / GiB-s` | `< 5,000` req/mes (~`250` vCPU-s, ~`125` GiB-s) | **$0.00** (dentro de Free Tier) |
-| **Artifact Registry** (Docker estándar) | `0.5 GiB-mes` de almacenamiento; tráfico intra-región `us-central1` gratis | `$0.10 / GiB-mes` | 1–3 imágenes slim (`~151 MB` comprimida c/u ≈ `0.15–0.45 GiB`) | **$0.00 – $0.05** |
-| **Cloud Storage** (Standard, bucket privado versionado) | `5 GB-mes` de almacenamiento (`us-central1`/`us-east1`/`us-west1`) | `$0.020 / GiB-mes` · Ops Clase A `$0.005 / 1k` · Clase B `$0.0004 / 1k` | Bundles de ~`152 KB` c/u (`< 5 MB` totales) + `< 200` ops/mes | **< $0.01** |
+| **Artifact Registry** (Docker estándar) | `0.5 GiB-mes` de almacenamiento; tráfico intra-región `us-central1` gratis | `$0.10 / GiB-mes` | 1–3 imágenes slim (`~150 MB` comprimida c/u ≈ `0.15–0.45 GiB`) | **$0.00 – $0.05** |
+| **Cloud Storage** (Standard, bucket privado versionado) | `5 GB-mes` de almacenamiento (`us-central1`/`us-east1`/`us-west1`) | `$0.020 / GiB-mes` · Ops Clase A `$0.005 / 1k` · Clase B `$0.0004 / 1k` | Bundles `v1` (`152 KB`) + `v2` (`278 KB`, `< 5 MB` totales) + `< 200` ops/mes | **< $0.01** |
 | **Total estimado (uso académico)** | — | — | Proyecto `usfq-mlops-t3-ph` con alerta de presupuesto de **$5 USD** | **~$0.00 – $0.06 / mes** |
 
 Escenario hipotético fuera de Free Tier (ejemplo: `100,000` inferencias/mes con `50 ms` promedio en `1 vCPU` / `0.5 GiB`): consumiría `5,000 vCPU-s` y `2,500 GiB-s`, manteniéndose igualmente dentro de las cuotas gratuitas mensuales de Cloud Run (`180k vCPU-s`, `360k GiB-s`, `2M` peticiones). Incluso pagando tarifas plenas sin Free Tier, esas `100,000` peticiones costarían `$0.04` (peticiones) + `$0.12` (vCPU) + `$0.006` (memoria) ≈ **`$0.17 / mes`**.
@@ -268,25 +269,25 @@ gcloud run revisions list \
   --project=usfq-mlops-t3-ph \
   --region=us-central1
 
-# Redirigir el 100% del tráfico a la revisión estable anterior
+# Redirigir el 100% del tráfico a la revisión estable anterior v1 (`taller3-api-00002-zpk`)
 gcloud run services update-traffic taller3-api \
   --project=usfq-mlops-t3-ph \
   --region=us-central1 \
-  --to-revisions="<REVISION_ESTABLE_ANTERIOR>=100"
+  --to-revisions="taller3-api-00002-zpk=100"
 ```
 
 ### 2. Rollback declarativo por digest inmutable o versión anterior de bundle
 
-- **Por digest anterior en Artifact Registry:**
+- **Por digest anterior en Artifact Registry (`v1`):**
   ```bash
   gcloud run deploy taller3-api \
     --project=usfq-mlops-t3-ph \
     --region=us-central1 \
-    --image="us-central1-docker.pkg.dev/usfq-mlops-t3-ph/taller3/taller3-api@sha256:<DIGEST_ANTERIOR>" \
+    --image="us-central1-docker.pkg.dev/usfq-mlops-t3-ph/taller3/taller3-api@sha256:1807cec13c2ffe45db8c8c703b67503de191f8251887449d39c6d6b7ec4af68e" \
     --no-allow-unauthenticated \
     --service-account="run-runtime@usfq-mlops-t3-ph.iam.gserviceaccount.com"
   ```
-- **Por bundle versionado en GCS:** cada versión se almacena en su propio prefijo (`gs://usfq-mlops-t3-ph-releases/releases/<modelo>/v<N>/`) dentro de un bucket con **versionado de objetos activado**. Desde GitHub Actions (`workflow_dispatch` en [`.github/workflows/cd.yml`](.github/workflows/cd.yml)) se puede re-desplegar cualquier `release_version` anterior indicando además su `expected_bundle_sha256`, o revertir `release/manifest.json` en Git con `git revert`.
+- **Por bundle versionado en GCS:** cada versión se almacena en su propio prefijo (`gs://usfq-mlops-t3-ph-releases/releases/<modelo>/v<N>/`, p. ej. `.../v1/release-v1.tar.gz` con SHA-256 `1a6ae2083223e4f1d055f422c83eb02cc2905c29bc452e64436ce8f6cebe7300`) dentro de un bucket con **versionado de objetos activado**. Desde GitHub Actions (`workflow_dispatch` en [`.github/workflows/cd.yml`](.github/workflows/cd.yml)) se puede re-desplegar `release_version=1` indicando además su `expected_bundle_sha256`, o revertir `release/manifest.json` en Git con `git revert`.
 
 ---
 
@@ -328,7 +329,7 @@ docker rm -f t3-local-api
 CLOUD_RUN_ID_TOKEN="$(python scripts/adc_id_token.py)" ./scripts/cloud_evidence.sh
 ```
 
-La ficha completa del modelo (métricas de CV temporal y evaluación única en `test` con advertencia de prueba no ciega y caída de prevalencia `4.90×`, riesgos, sesgos y contrato E/S) se conserva en [`docs/MODEL_CARD.md`](docs/MODEL_CARD.md).
+La ficha completa del modelo (`v2 @candidate` entrenado con el histórico SGR `2010–2023` + ERA5 `2009–2023` y evaluación externa `2025–2026` SGR-only, más referencia histórica de `v1 @previous`) se conserva en [`docs/MODEL_CARD.md`](docs/MODEL_CARD.md).
 
 ---
 

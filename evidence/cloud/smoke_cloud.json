@@ -1,10 +1,10 @@
 {
-  "timestamp_utc": "2026-12-18T07:05:41+00:00",
+  "timestamp_utc": "2026-12-18T18:33:54+00:00",
   "target_url": "https://taller3-api-xmovolkgva-uc.a.run.app",
   "auth_mode": "bearer_id_token",
   "expected_model": "afectacion-vial-canton-semana",
-  "expected_version": "1",
-  "expected_model_sha256": "48c4e404964ac9769888d2172ef49a783d05b879a84fbbbbbc6bcafad47289bf",
+  "expected_version": "2",
+  "expected_model_sha256": "3dbd8a9a1ffa63d4eedf5b4f173c8ef77971e0581e6220c29a69307e8369192d",
   "all_passed": true,
   "passed_count": 7,
   "total_count": 7,
@@ -14,7 +14,7 @@
       "endpoint": "GET /health (sin token)",
       "expected_status": "401/403",
       "status_code": 403,
-      "latency_ms": 427.86,
+      "latency_ms": 450.52,
       "passed": true,
       "detail": "Acceso sin token rechazado correctamente"
     },
@@ -23,15 +23,15 @@
       "endpoint": "GET /health",
       "expected_status": "200",
       "status_code": 200,
-      "latency_ms": 113.74,
+      "latency_ms": 303.94,
       "passed": true,
-      "detail": "model=afectacion-vial-canton-semana v1 n_features=64 sha256=48c4e404964a",
+      "detail": "model=afectacion-vial-canton-semana v2 n_features=61 sha256=3dbd8a9a1ffa",
       "response": {
         "status": "ok",
         "registered_model": "afectacion-vial-canton-semana",
-        "model_version": "1",
-        "model_sha256": "48c4e404964ac9769888d2172ef49a783d05b879a84fbbbbbc6bcafad47289bf",
-        "n_features": 64
+        "model_version": "2",
+        "model_sha256": "3dbd8a9a1ffa63d4eedf5b4f173c8ef77971e0581e6220c29a69307e8369192d",
+        "n_features": 61
       }
     },
     {
@@ -39,16 +39,16 @@
       "endpoint": "POST /predict (input_example[0])",
       "expected_status": "200",
       "status_code": 200,
-      "latency_ms": 139.95,
+      "latency_ms": 206.24,
       "passed": true,
-      "detail": "pred=0 prob=0.0015955824758159013 v1",
+      "detail": "pred=0 prob=0.001049029865870932 v2",
       "response": {
         "afectacion_predicha": 0,
-        "probability": 0.0015955824758159013,
-        "probability_raw": 0.0019835037986955153,
+        "probability": 0.001049029865870932,
+        "probability_raw": 0.0011101146392617505,
         "calibrated": true,
-        "model_version": "1",
-        "run_id": "78aee2dab9374a2985facd0627a1451e"
+        "model_version": "2",
+        "run_id": "70a4ccd3ed7b461c8128651649b5bb17"
       }
     },
     {
@@ -56,7 +56,7 @@
       "endpoint": "POST /predict ({})",
       "expected_status": "422",
       "status_code": 422,
-      "latency_ms": 106.1,
+      "latency_ms": 255.87,
       "passed": true,
       "detail": "Payload vacío rechazado con HTTP 422"
     },
@@ -65,7 +65,7 @@
       "endpoint": "POST /predict (y_lag1=-1.0)",
       "expected_status": "422",
       "status_code": 422,
-      "latency_ms": 101.29,
+      "latency_ms": 203.62,
       "passed": true,
       "detail": "Valor fuera de dominio rechazado con HTTP 422"
     },
@@ -74,16 +74,16 @@
       "endpoint": "POST /predict/canton (Quito)",
       "expected_status": "200",
       "status_code": 200,
-      "latency_ms": 132.28,
+      "latency_ms": 204.26,
       "passed": true,
-      "detail": "canton=Quito semana=2026-08-31 prob=0.11637958321617337",
+      "detail": "canton=Quito semana=2026-08-31 prob=0.22429622100958427",
       "response": {
         "afectacion_predicha": 0,
-        "probability": 0.11637958321617337,
-        "probability_raw": 0.11746131668311115,
+        "probability": 0.22429622100958427,
+        "probability_raw": 0.24283112939476836,
         "calibrated": true,
-        "model_version": "1",
-        "run_id": "78aee2dab9374a2985facd0627a1451e",
+        "model_version": "2",
+        "run_id": "70a4ccd3ed7b461c8128651649b5bb17",
         "canton_id": "8360857B23484517950931",
         "canton": "Quito",
         "provincia": "PICHINCHA",
@@ -96,7 +96,7 @@
       "endpoint": "POST /predict/canton (inexistente)",
       "expected_status": "404",
       "status_code": 404,
-      "latency_ms": 100.59,
+      "latency_ms": 205.55,
       "passed": true,
       "detail": "Cantón inexistente rechazado con HTTP 404"
     }

@@ -1,21 +1,21 @@
 {
   "service_name": "taller3-api",
   "service_url": "https://taller3-api-xmovolkgva-uc.a.run.app",
-  "latest_ready_revision": "taller3-api-00002-zpk",
-  "image": "us-central1-docker.pkg.dev/usfq-mlops-t3-ph/taller3/taller3-api@sha256:1807cec13c2ffe45db8c8c703b67503de191f8251887449d39c6d6b7ec4af68e",
-  "image_digest": "sha256:1807cec13c2ffe45db8c8c703b67503de191f8251887449d39c6d6b7ec4af68e",
+  "latest_ready_revision": "taller3-api-00003-k9g",
+  "image": "us-central1-docker.pkg.dev/usfq-mlops-t3-ph/taller3/taller3-api@sha256:295e15456e923f5bea2be75377af316d94ecf5c41e59483154e1eefb4b70d364",
+  "image_digest": "sha256:295e15456e923f5bea2be75377af316d94ecf5c41e59483154e1eefb4b70d364",
   "service_account": "run-runtime@usfq-mlops-t3-ph.iam.gserviceaccount.com",
   "container_concurrency": 20,
   "labels": {
     "cloud.googleapis.com/location": "us-central1",
-    "git-sha": "d7b2774fedad",
-    "model-version": "v1"
+    "git-sha": "3835ab448b92",
+    "model-version": "v2"
   },
   "traffic": [
     {
       "latestRevision": true,
       "percent": 100,
-      "revisionName": "taller3-api-00002-zpk"
+      "revisionName": "taller3-api-00003-k9g"
     }
   ]
 }

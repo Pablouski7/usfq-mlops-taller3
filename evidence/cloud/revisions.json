@@ -7,7 +7,125 @@
         "autoscaling.knative.dev/maxScale": "3",
         "run.googleapis.com/client-name": "gcloud",
         "run.googleapis.com/client-version": "595.0.0",
-        "run.googleapis.com/operation-id": "c42ee024-9291-4f93-93bf-fabcbff728a8",
+        "run.googleapis.com/operation-id": "a567f882-32b6-4478-abb9-d87349d7c158",
+        "run.googleapis.com/startup-cpu-boost": "true",
+        "serving.knative.dev/creator": "gh-deployer@usfq-mlops-t3-ph.iam.gserviceaccount.com"
+      },
+      "creationTimestamp": "2026-12-18T18:32:39.264999Z",
+      "generation": 1,
+      "labels": {
+        "client.knative.dev/nonce": "ficfvewkkn",
+        "cloud.googleapis.com/location": "us-central1",
+        "git-sha": "3835ab448b92",
+        "model-version": "v2",
+        "run.googleapis.com/startupProbeType": "Default",
+        "serving.knative.dev/configuration": "taller3-api",
+        "serving.knative.dev/configurationGeneration": "3",
+        "serving.knative.dev/route": "taller3-api",
+        "serving.knative.dev/service": "taller3-api",
+        "serving.knative.dev/serviceUid": "539edd3e-83e0-43c1-ad91-00b38852b65b"
+      },
+      "name": "taller3-api-00003-k9g",
+      "namespace": "666691634559",
+      "ownerReferences": [
+        {
+          "apiVersion": "serving.knative.dev/v1",
+          "blockOwnerDeletion": true,
+          "controller": true,
+          "kind": "Configuration",
+          "name": "taller3-api",
+          "uid": "86f8bc4f-e5ae-4aca-92a0-d593ed03a0f5"
+        }
+      ],
+      "resourceVersion": "AAZi7L3EOD4",
+      "selfLink": "/apis/serving.knative.dev/v1/namespaces/666691634559/revisions/taller3-api-00003-k9g",
+      "uid": "e742b563-ebe1-4c52-a83d-f71d42a4b599"
+    },
+    "spec": {
+      "containerConcurrency": 20,
+      "containers": [
+        {
+          "image": "us-central1-docker.pkg.dev/usfq-mlops-t3-ph/taller3/taller3-api@sha256:ac20fcd08d46cef4a018d5d57ca31fb008af18047f5fa322146b1ba0e11a0b31",
+          "name": "taller3-api-1",
+          "ports": [
+            {
+              "containerPort": 8080,
+              "name": "http1"
+            }
+          ],
+          "resources": {
+            "limits": {
+              "cpu": "1",
+              "memory": "512Mi"
+            }
+          },
+          "startupProbe": {
+            "failureThreshold": 1,
+            "periodSeconds": 240,
+            "tcpSocket": {
+              "port": 8080
+            },
+            "timeoutSeconds": 240
+          }
+        }
+      ],
+      "sandboxes": {},
+      "serviceAccountName": "run-runtime@usfq-mlops-t3-ph.iam.gserviceaccount.com",
+      "timeoutSeconds": 300
+    },
+    "status": {
+      "conditions": [
+        {
+          "lastTransitionTime": "2026-12-18T18:33:14.533905Z",
+          "message": "Deploying revision succeeded in 35.27s.",
+          "status": "True",
+          "type": "Ready"
+        },
+        {
+          "lastTransitionTime": "2026-12-18T18:33:14.627198Z",
+          "severity": "Info",
+          "status": "True",
+          "type": "Active"
+        },
+        {
+          "lastTransitionTime": "2026-12-18T18:33:14.488171Z",
+          "message": "Containers became healthy in 11.58s.",
+          "status": "True",
+          "type": "ContainerHealthy"
+        },
+        {
+          "lastTransitionTime": "2026-12-18T18:33:01.027830Z",
+          "message": "Container image import completed in 21.04s.",
+          "status": "True",
+          "type": "ContainerReady"
+        },
+        {
+          "lastTransitionTime": "2026-12-18T18:33:02.580538Z",
+          "message": "Provisioning imported containers completed in 1.55s. Checking container health. This will wait for up to 4m for the configured startup probe, including an initial delay of 0s.",
+          "status": "True",
+          "type": "ResourcesAvailable"
+        }
+      ],
+      "containerStatuses": [
+        {
+          "imageDigest": "us-central1-docker.pkg.dev/usfq-mlops-t3-ph/taller3/taller3-api@sha256:ac20fcd08d46cef4a018d5d57ca31fb008af18047f5fa322146b1ba0e11a0b31",
+          "name": "taller3-api-1"
+        }
+      ],
+      "imageDigest": "us-central1-docker.pkg.dev/usfq-mlops-t3-ph/taller3/taller3-api@sha256:ac20fcd08d46cef4a018d5d57ca31fb008af18047f5fa322146b1ba0e11a0b31",
+      "logUrl": "https://console.cloud.google.com/logs/viewer?project=usfq-mlops-t3-ph&resource=cloud_run_revision/service_name/taller3-api/revision_name/taller3-api-00003-k9g&advancedFilter=resource.type%3D%22cloud_run_revision%22%0Aresource.labels.service_name%3D%22taller3-api%22%0Aresource.labels.revision_name%3D%22taller3-api-00003-k9g%22",
+      "observedGeneration": 1
+    }
+  },
+  {
+    "apiVersion": "serving.knative.dev/v1",
+    "kind": "Revision",
+    "metadata": {
+      "annotations": {
+        "autoscaling.knative.dev/maxScale": "3",
+        "run.googleapis.com/client-name": "gcloud",
+        "run.googleapis.com/client-version": "595.0.0",
+        "run.googleapis.com/operation-id": "a567f882-32b6-4478-abb9-d87349d7c158",
         "run.googleapis.com/startup-cpu-boost": "true",
         "serving.knative.dev/creator": "gh-deployer@usfq-mlops-t3-ph.iam.gserviceaccount.com"
       },
@@ -21,7 +139,6 @@
         "run.googleapis.com/startupProbeType": "Default",
         "serving.knative.dev/configuration": "taller3-api",
         "serving.knative.dev/configurationGeneration": "2",
-        "serving.knative.dev/route": "taller3-api",
         "serving.knative.dev/service": "taller3-api",
         "serving.knative.dev/serviceUid": "539edd3e-83e0-43c1-ad91-00b38852b65b"
       },
@@ -37,7 +154,7 @@
           "uid": "86f8bc4f-e5ae-4aca-92a0-d593ed03a0f5"
         }
       ],
-      "resourceVersion": "AAZi4x7+AdA",
+      "resourceVersion": "AAZi7L3Fd4g",
       "selfLink": "/apis/serving.knative.dev/v1/namespaces/666691634559/revisions/taller3-api-00002-zpk",
       "uid": "6b50fee3-56fb-452c-8068-ff6a28b7405d"
     },
@@ -76,15 +193,18 @@
     "status": {
       "conditions": [
         {
-          "lastTransitionTime": "2026-12-18T07:04:36.088627Z",
+          "lastTransitionTime": "2026-12-18T18:33:15.901566Z",
           "message": "Deploying revision succeeded in 29.23s.",
+          "reason": "Retired",
           "status": "True",
           "type": "Ready"
         },
         {
-          "lastTransitionTime": "2026-12-18T07:04:36.215017Z",
+          "lastTransitionTime": "2026-12-18T18:33:15.901566Z",
+          "message": "Revision retired.",
+          "reason": "Retired",
           "severity": "Info",
-          "status": "True",
+          "status": "False",
           "type": "Active"
         },
         {
@@ -100,9 +220,10 @@
           "type": "ContainerReady"
         },
         {
-          "lastTransitionTime": "2026-12-18T07:04:23.848723Z",
-          "message": "Provisioning imported containers completed in 1.56s. Checking container health. This will wait for up to 4m for the configured startup probe, including an initial delay of 0s.",
-          "status": "True",
+          "lastTransitionTime": "2026-12-18T18:33:15.901566Z",
+          "message": "Revision retired.",
+          "reason": "Retired",
+          "status": "Unknown",
           "type": "ResourcesAvailable"
         }
       ],
