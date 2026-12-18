@@ -17,3 +17,6 @@ README.md
 pyproject.toml
 requirements.txt
 requirements-dev.txt
+dist/
+evidence/
+.github/

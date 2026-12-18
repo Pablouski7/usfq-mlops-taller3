@@ -10,3 +10,4 @@ entrega/
 mlflow/local/
 mlflow/server.log
 src/notebooks/.ipynb_checkpoints/
+dist/
