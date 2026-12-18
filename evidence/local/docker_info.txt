@@ -1,25 +1,3 @@
-=== docker images taller3-api:local ===
-IMAGE               ID             DISK USAGE   CONTENT SIZE   EXTRA
-taller3-api:local   abb34e3584c7        658MB          151MB   U    
-
-=== docker logs (primeras 20 líneas) ===
-INFO:     Started server process [6]
-INFO:     Waiting for application startup.
-INFO:     Application startup complete.
-INFO:     Uvicorn running on http://0.0.0.0:8080 (Press CTRL+C to quit)
-INFO:     172.17.0.1:33674 - "GET /health HTTP/1.1" 200 OK
-INFO:     172.17.0.1:33680 - "GET /health HTTP/1.1" 200 OK
-INFO:     172.17.0.1:33680 - "POST /predict HTTP/1.1" 200 OK
-INFO:     172.17.0.1:33680 - "POST /predict HTTP/1.1" 422 Unprocessable Entity
-INFO:     172.17.0.1:33680 - "POST /predict HTTP/1.1" 422 Unprocessable Entity
-INFO:     172.17.0.1:33680 - "POST /predict/canton HTTP/1.1" 200 OK
-INFO:     172.17.0.1:33680 - "POST /predict/canton HTTP/1.1" 404 Not Found
-INFO:     172.17.0.1:33690 - "POST /predict HTTP/1.1" 200 OK
-INFO:     172.17.0.1:33690 - "POST /predict HTTP/1.1" 200 OK
-INFO:     172.17.0.1:33690 - "POST /predict HTTP/1.1" 200 OK
-INFO:     172.17.0.1:33690 - "POST /predict HTTP/1.1" 200 OK
-INFO:     172.17.0.1:33690 - "POST /predict HTTP/1.1" 200 OK
-INFO:     172.17.0.1:33690 - "POST /predict HTTP/1.1" 200 OK
-INFO:     172.17.0.1:33690 - "POST /predict HTTP/1.1" 200 OK
-INFO:     172.17.0.1:33690 - "POST /predict HTTP/1.1" 200 OK
-INFO:     172.17.0.1:33690 - "POST /predict HTTP/1.1" 200 OK
+=== docker images taller3-api:ci (Pandora) ===
+IMAGE            ID             DISK USAGE   CONTENT SIZE   EXTRA
+taller3-api:ci   9f5118d53273        468MB             0B        

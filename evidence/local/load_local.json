@@ -1,6 +1,6 @@
 {
-  "timestamp_utc": "2026-12-18T06:51:40+00:00",
-  "target_url": "http://127.0.0.1:8080",
+  "timestamp_utc": "2026-12-18T18:27:28+00:00",
+  "target_url": "http://127.0.0.1:18080",
   "endpoint": "/predict",
   "method": "POST",
   "auth_mode": "unauthenticated_local",
@@ -13,9 +13,9 @@
   ],
   "warmup_requests": 3,
   "warmup_latencies_ms": [
-    81.53,
-    56.02,
-    40.47
+    50.91,
+    28.87,
+    28.26
   ],
   "levels": [
     {
@@ -24,15 +24,15 @@
       "successes": 80,
       "errors": 0,
       "error_rate_pct": 0.0,
-      "wall_time_s": 2.977,
-      "throughput_rps": 26.87,
+      "wall_time_s": 2.444,
+      "throughput_rps": 32.73,
       "latency_ms": {
-        "min": 27.86,
-        "mean": 37.16,
-        "p50": 34.93,
-        "p95": 48.95,
-        "p99": 69.56,
-        "max": 97.9
+        "min": 27.77,
+        "mean": 30.53,
+        "p50": 29.41,
+        "p95": 32.94,
+        "p99": 53.6,
+        "max": 82.52
       },
       "status_counts": {
         "200": 80
@@ -44,15 +44,15 @@
       "successes": 80,
       "errors": 0,
       "error_rate_pct": 0.0,
-      "wall_time_s": 4.26,
-      "throughput_rps": 18.78,
+      "wall_time_s": 3.388,
+      "throughput_rps": 23.61,
       "latency_ms": {
-        "min": 56.87,
-        "mean": 264.52,
-        "p50": 258.95,
-        "p95": 419.47,
-        "p99": 475.56,
-        "max": 509.64
+        "min": 79.75,
+        "mean": 210.48,
+        "p50": 203.47,
+        "p95": 291.12,
+        "p99": 319.81,
+        "max": 337.25
       },
       "status_counts": {
         "200": 80
@@ -64,15 +64,15 @@
       "successes": 80,
       "errors": 0,
       "error_rate_pct": 0.0,
-      "wall_time_s": 4.744,
-      "throughput_rps": 16.86,
+      "wall_time_s": 3.841,
+      "throughput_rps": 20.83,
       "latency_ms": {
-        "min": 148.86,
-        "mean": 585.54,
-        "p50": 589.33,
-        "p95": 894.39,
-        "p99": 982.0,
-        "max": 1068.11
+        "min": 159.63,
+        "mean": 475.7,
+        "p50": 489.1,
+        "p95": 639.08,
+        "p99": 671.2,
+        "max": 674.27
       },
       "status_counts": {
         "200": 80
@@ -84,15 +84,15 @@
       "successes": 80,
       "errors": 0,
       "error_rate_pct": 0.0,
-      "wall_time_s": 3.825,
-      "throughput_rps": 20.91,
+      "wall_time_s": 3.99,
+      "throughput_rps": 20.05,
       "latency_ms": {
-        "min": 335.85,
-        "mean": 933.31,
-        "p50": 925.75,
-        "p95": 1461.54,
-        "p99": 1560.12,
-        "max": 1778.48
+        "min": 589.93,
+        "mean": 952.71,
+        "p50": 942.52,
+        "p95": 1271.08,
+        "p99": 1277.71,
+        "max": 1279.51
       },
       "status_counts": {
         "200": 80
