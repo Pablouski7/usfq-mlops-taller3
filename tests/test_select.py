@@ -1,6 +1,9 @@
 import pandas as pd
 import pytest
 
+pytestmark = pytest.mark.mlflow
+pytest.importorskip("mlflow")
+
 from taller1.train.select import choose
 
 

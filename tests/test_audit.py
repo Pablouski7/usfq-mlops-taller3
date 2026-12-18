@@ -1,6 +1,9 @@
-import mlflow
 import pandas as pd
+import pytest
 from sklearn.linear_model import LogisticRegression
+
+pytestmark = pytest.mark.mlflow
+mlflow = pytest.importorskip("mlflow")
 
 from taller1.serve.contract import probability_model_options
 from taller1.tracking.audit import audit_runs

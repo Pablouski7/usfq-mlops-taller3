@@ -15,3 +15,7 @@ include = ["taller1*"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = [".", "src"]
+markers = [
+    "data: pruebas que requieren los archivos de data/ recuperados con DVC",
+    "mlflow: pruebas que requieren mlflow y skops (entorno de entrenamiento)",
+]

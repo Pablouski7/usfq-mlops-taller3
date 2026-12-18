@@ -1,6 +1,7 @@
 """Pruebas del panel canton-semana: sin fuga, particion sin solape y test fuera de la seleccion."""
 import numpy as np
 import pandas as pd
+import pytest
 
 from taller1.data.gold import (
     CAT,
@@ -145,6 +146,7 @@ def real_panel():
     return load_gold()
 
 
+@pytest.mark.data
 def test_panel_real_trainval_sin_test_y_objetivo_binario():
     p = real_panel()
     tv = p[p["particion"].isin(["train", "val"])]
@@ -154,6 +156,7 @@ def test_panel_real_trainval_sin_test_y_objetivo_binario():
     assert p.duplicated(["canton_id", "semana"]).sum() == 0
 
 
+@pytest.mark.data
 def test_panel_real_clase_positiva_en_cada_particion():
     p = real_panel()
     for k in ("train", "val", "test"):

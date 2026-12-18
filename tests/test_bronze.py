@@ -1,7 +1,10 @@
+import pytest
+
 from taller1.config import FORBIDDEN_COLUMNS
 from taller1.data.bronze import build_mit_frame, verify_bronze
 
 
+@pytest.mark.data
 def test_bronze_versionado_tiene_sha_correcto():
     res = verify_bronze()
     assert len(res) == 56 and all(res.values()), [k for k, v in res.items() if not v]

@@ -1,6 +1,10 @@
 import joblib
 import numpy as np
 import pandas as pd
+import pytest
+
+pytestmark = pytest.mark.mlflow
+pytest.importorskip("mlflow")
 
 
 def test_pyfunc_del_panel_devuelve_las_mismas_probabilidades(tmp_path):

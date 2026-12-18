@@ -1,3 +1,8 @@
+import pytest
+
+pytestmark = pytest.mark.data
+
+
 def test_reporte_de_calidad_cubre_lo_que_pide_la_rubrica():
     from taller1.data.quality import quality_report
     rep = quality_report()

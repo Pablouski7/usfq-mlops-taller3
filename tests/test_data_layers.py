@@ -1,7 +1,10 @@
 import pandas as pd
+import pytest
 
 from taller1.config import EXPECTED_SILVER_SHA256, SILVER
 from taller1.utils import sha256_file
+
+pytestmark = pytest.mark.data
 
 
 def test_silver_identico_a_la_version_con_iteraciones():
