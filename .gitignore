@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+.pytest_cache/
+*.pyc
+*.egg-info/
+mlruns/
+optuna/
+entrega/
+*.db
+mlflow/local/
+mlflow/server.log
+src/notebooks/.ipynb_checkpoints/
