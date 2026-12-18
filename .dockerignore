@@ -18,5 +18,6 @@ pyproject.toml
 requirements.txt
 requirements-dev.txt
 dist/
+cd_artifacts/
 evidence/
 .github/

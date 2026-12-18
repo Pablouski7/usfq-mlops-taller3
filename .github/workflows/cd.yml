@@ -1,0 +1,245 @@
+name: CD — Verificación de bundle, Artifact Registry por digest y despliegue en Cloud Run
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app/**"
+      - "release/manifest.json"
+      - "Dockerfile"
+      - ".dockerignore"
+      - "requirements-serve.txt"
+      - "scripts/fetch_and_verify_bundle.py"
+      - "scripts/prepare_release.py"
+      - "scripts/smoke_test.py"
+      - "tests/test_api.py"
+      - "tests/test_bundle.py"
+      - ".github/workflows/cd.yml"
+  workflow_dispatch:
+    inputs:
+      release_version:
+        description: "Versión del bundle en GCS (vacío = leer de release/manifest.json)"
+        required: false
+        type: string
+        default: ""
+      expected_bundle_sha256:
+        description: "SHA-256 esperado del tar.gz (opcional)"
+        required: false
+        type: string
+        default: ""
+
+concurrency:
+  group: cd-taller3-main
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  PROJECT_ID: usfq-mlops-t3-ph
+  REGION: us-central1
+  GCS_BUCKET: usfq-mlops-t3-ph-releases
+  AR_REPO: taller3
+  IMAGE_NAME: taller3-api
+  SERVICE_NAME: taller3-api
+  WIF_PROVIDER: projects/666691634559/locations/global/workloadIdentityPools/github/providers/github-oidc
+  DEPLOY_SA: gh-deployer@usfq-mlops-t3-ph.iam.gserviceaccount.com
+  RUNTIME_SA: run-runtime@usfq-mlops-t3-ph.iam.gserviceaccount.com
+
+jobs:
+  deploy-and-smoke:
+    name: Despliegue autenticado por digest y smoke tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Python 3.12 con caché de pip
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-serve.txt
+
+      - name: Instalar dependencias mínimas de servicio y pruebas
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-serve.txt pytest httpx
+
+      - id: auth
+        name: Autenticar en GCP con Workload Identity Federation (WIF)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ env.WIF_PROVIDER }}
+          service_account: ${{ env.DEPLOY_SA }}
+
+      - name: Configurar Google Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - id: bundle
+        name: Descargar y verificar bundle de release desde GCS privado
+        env:
+          INPUT_VERSION: ${{ inputs.release_version }}
+          INPUT_EXPECTED_SHA: ${{ inputs.expected_bundle_sha256 }}
+        run: |
+          mkdir -p cd_artifacts
+          ARGS=(
+            --bucket "${GCS_BUCKET}"
+            --manifest release/manifest.json
+            --target-dir release
+            --write-requirements requirements-serve.txt
+            --write-summary cd_artifacts/bundle_summary.json
+          )
+          if [[ -n "${INPUT_VERSION}" ]]; then
+            ARGS+=(--version "${INPUT_VERSION}" --no-check-repo-manifest)
+          fi
+          if [[ -n "${INPUT_EXPECTED_SHA}" ]]; then
+            ARGS+=(--expected-bundle-sha256 "${INPUT_EXPECTED_SHA}")
+          fi
+          python scripts/fetch_and_verify_bundle.py "${ARGS[@]}"
+
+          python - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          s = json.load(open("cd_artifacts/bundle_summary.json", encoding="utf-8"))
+          for k in ("registered_model", "model_version", "model_sha256", "bundle_sha256", "run_id", "source_uri"):
+              print(f"{k}={s[k]}")
+          PY
+
+      - name: Verificar integridad del release y ejecutar pruebas de contrato
+        run: |
+          python scripts/prepare_release.py --verify-only
+          pytest tests/test_api.py tests/test_bundle.py -v
+
+      - id: build-push
+        name: Construir y publicar imagen Docker en Artifact Registry
+        run: |
+          gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
+          IMAGE_BASE="${REGION}-docker.pkg.dev/${PROJECT_ID}/${AR_REPO}/${IMAGE_NAME}"
+          IMAGE_TAGGED="${IMAGE_BASE}:${GITHUB_SHA}"
+
+          docker build \
+            --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
+            --label "com.usfq.registered-model=${{ steps.bundle.outputs.registered_model }}" \
+            --label "com.usfq.model-version=${{ steps.bundle.outputs.model_version }}" \
+            --label "com.usfq.bundle-sha256=${{ steps.bundle.outputs.bundle_sha256 }}" \
+            -t "${IMAGE_TAGGED}" .
+
+          docker push "${IMAGE_TAGGED}"
+
+          DIGEST="$(gcloud artifacts docker images describe "${IMAGE_TAGGED}" --format='value(image_summary.digest)')"
+          if [[ "${DIGEST}" != sha256:* ]]; then
+            echo "ERROR: no se pudo resolver el digest sha256 de ${IMAGE_TAGGED} (obtenido: '${DIGEST}')" >&2
+            exit 1
+          fi
+          IMAGE_BY_DIGEST="${IMAGE_BASE}@${DIGEST}"
+          echo "Imagen inmutable resuelta: ${IMAGE_BY_DIGEST}"
+
+          {
+            echo "image_tagged=${IMAGE_TAGGED}"
+            echo "image_digest=${DIGEST}"
+            echo "image_by_digest=${IMAGE_BY_DIGEST}"
+          } >> "$GITHUB_OUTPUT"
+
+      - id: deploy
+        name: Desplegar Cloud Run por digest inmutable
+        run: |
+          gcloud run deploy "${SERVICE_NAME}" \
+            --project="${PROJECT_ID}" \
+            --region="${REGION}" \
+            --image="${{ steps.build-push.outputs.image_by_digest }}" \
+            --no-allow-unauthenticated \
+            --service-account="${RUNTIME_SA}" \
+            --concurrency=20 \
+            --cpu=1 \
+            --memory=512Mi \
+            --min-instances=0 \
+            --max-instances=3 \
+            --labels="git-sha=${GITHUB_SHA:0:12},model-version=v${{ steps.bundle.outputs.model_version }}" \
+            --quiet
+
+          SERVICE_URL="$(gcloud run services describe "${SERVICE_NAME}" \
+            --project="${PROJECT_ID}" \
+            --region="${REGION}" \
+            --format='value(status.url)')"
+          REVISION="$(gcloud run services describe "${SERVICE_NAME}" \
+            --project="${PROJECT_ID}" \
+            --region="${REGION}" \
+            --format='value(status.latestReadyRevisionName)')"
+
+          if [[ -z "${SERVICE_URL}" ]]; then
+            echo "ERROR: SERVICE_URL vacío tras el despliegue" >&2
+            exit 1
+          fi
+
+          export SERVICE_URL REVISION
+          echo "Servicio desplegado: ${SERVICE_URL} (revisión: ${REVISION})"
+          {
+            echo "service_url=${SERVICE_URL}"
+            echo "revision=${REVISION}"
+          } >> "$GITHUB_OUTPUT"
+
+          python - <<'PY'
+          import json, os
+          lineage = {
+              "git_commit": os.environ["GITHUB_SHA"],
+              "github_run_id": os.environ["GITHUB_RUN_ID"],
+              "registered_model": os.environ["BUNDLE_REGISTERED_MODEL"],
+              "model_version": os.environ["BUNDLE_MODEL_VERSION"],
+              "run_id": os.environ["BUNDLE_RUN_ID"],
+              "model_sha256": os.environ["BUNDLE_MODEL_SHA256"],
+              "bundle_sha256": os.environ["BUNDLE_SHA256"],
+              "bundle_gcs_uri": os.environ["BUNDLE_SOURCE_URI"],
+              "image_tagged": os.environ["IMAGE_TAGGED"],
+              "image_digest": os.environ["IMAGE_DIGEST"],
+              "image_by_digest": os.environ["IMAGE_BY_DIGEST"],
+              "service_name": os.environ["SERVICE_NAME"],
+              "region": os.environ["REGION"],
+              "service_url": os.environ["SERVICE_URL"],
+              "revision": os.environ["REVISION"],
+          }
+          with open("cd_artifacts/deploy_lineage.json", "w", encoding="utf-8") as f:
+              json.dump(lineage, f, indent=2, ensure_ascii=False)
+              f.write("\n")
+          PY
+        env:
+          BUNDLE_REGISTERED_MODEL: ${{ steps.bundle.outputs.registered_model }}
+          BUNDLE_MODEL_VERSION: ${{ steps.bundle.outputs.model_version }}
+          BUNDLE_RUN_ID: ${{ steps.bundle.outputs.run_id }}
+          BUNDLE_MODEL_SHA256: ${{ steps.bundle.outputs.model_sha256 }}
+          BUNDLE_SHA256: ${{ steps.bundle.outputs.bundle_sha256 }}
+          BUNDLE_SOURCE_URI: ${{ steps.bundle.outputs.source_uri }}
+          IMAGE_TAGGED: ${{ steps.build-push.outputs.image_tagged }}
+          IMAGE_DIGEST: ${{ steps.build-push.outputs.image_digest }}
+          IMAGE_BY_DIGEST: ${{ steps.build-push.outputs.image_by_digest }}
+
+      - id: auth-smoke
+        name: Emitir ID token OIDC para smoke tests autenticados
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ env.WIF_PROVIDER }}
+          service_account: ${{ env.DEPLOY_SA }}
+          token_format: id_token
+          id_token_audience: ${{ steps.deploy.outputs.service_url }}
+          id_token_include_email: true
+
+      - name: Ejecutar smoke tests autenticados contra Cloud Run
+        env:
+          CLOUD_RUN_URL: ${{ steps.deploy.outputs.service_url }}
+          CLOUD_RUN_ID_TOKEN: ${{ steps.auth-smoke.outputs.id_token }}
+        run: |
+          python scripts/smoke_test.py \
+            --url "${CLOUD_RUN_URL}" \
+            --require-auth \
+            --manifest release/manifest.json \
+            --input-example release/input_example.json \
+            --output-json cd_artifacts/smoke_cloud.json \
+            --output-md cd_artifacts/smoke_cloud.md
+
+      - name: Guardar evidencias de despliegue y smoke tests como artefacto
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cd-smoke-and-lineage-${{ github.run_number }}
+          path: cd_artifacts/
+          retention-days: 30
