@@ -3,13 +3,14 @@ import pytest
 from sklearn.linear_model import LogisticRegression
 
 pytestmark = pytest.mark.mlflow
-mlflow = pytest.importorskip("mlflow")
-
-from taller1.serve.contract import probability_model_options
-from taller1.tracking.audit import audit_runs
 
 
 def test_audit_marca_todo_lo_que_pide_la_rubrica(tmp_path):
+    pytest.importorskip("mlflow.tracking")
+    pytest.importorskip("skops")
+    import mlflow
+    from taller1.serve.contract import probability_model_options
+    from taller1.tracking.audit import audit_runs
     mlflow.set_tracking_uri(f"sqlite:///{tmp_path}/m.db")
     exp = mlflow.create_experiment("t", artifact_location=(tmp_path / "art").as_uri())
     X = pd.DataFrame({"x": [0., 1., 2., 3.]})

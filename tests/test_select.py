@@ -2,9 +2,13 @@ import pandas as pd
 import pytest
 
 pytestmark = pytest.mark.mlflow
-pytest.importorskip("mlflow")
 
-from taller1.train.select import choose
+
+def _choose(df):
+    pytest.importorskip("mlflow.tracking")
+    pytest.importorskip("matplotlib")
+    from taller1.train.select import choose
+    return choose(df)
 
 
 def _df(rows, with_folds=False):
@@ -26,14 +30,14 @@ BASE_FOLDS = [
 
 def test_gana_mayor_cv_ap_si_la_diferencia_supera_una_std():
     df = _df(BASE + [("rf-a", "sweep", "rf", .50, .05, 9.0, 2.0, "r1"), ("hgb-a", "finalist", "hgb", .35, .05, .5, .5, "h1")])
-    top, dec = choose(df)
+    top, dec = _choose(df)
     assert top["run_id"] == "r1" and not dec["empate"]
     assert dec["criterio_empate"] == "max_std_fallback"
 
 
 def test_empate_elige_menor_costo():
     df = _df(BASE + [("rf-a", "sweep", "rf", .35, .11, 9.0, 2.0, "r1"), ("hgb-a", "finalist", "hgb", .34, .12, .5, .5, "h1")])
-    top, dec = choose(df)
+    top, dec = _choose(df)
     assert top["run_id"] == "h1" and dec["empate"]
 
 
@@ -49,7 +53,7 @@ def test_ganador_claro_con_diferencia_pareada_aunque_cv_ap_std_sea_alta():
         ],
         with_folds=True,
     )
-    top, dec = choose(df)
+    top, dec = _choose(df)
     assert top["run_id"] == "b65"
     assert not dec["empate"]
     assert dec["criterio_empate"] == "diferencia_pareada_folds"
@@ -68,7 +72,7 @@ def test_empate_real_pareado_desempata_por_tamano():
         ],
         with_folds=True,
     )
-    top, dec = choose(df)
+    top, dec = _choose(df)
     assert top["run_id"] == "lr"
     assert dec["empate"]
     assert dec["criterio_empate"] == "diferencia_pareada_folds"
@@ -77,4 +81,4 @@ def test_empate_real_pareado_desempata_por_tamano():
 def test_ningun_modelo_supera_lineas_base():
     df = _df(BASE + [("rf-a", "sweep", "rf", .20, .05, 9.0, 2.0, "r1")])
     with pytest.raises(SystemExit):
-        choose(df)
+        _choose(df)

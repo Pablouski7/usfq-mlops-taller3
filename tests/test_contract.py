@@ -4,10 +4,11 @@ import pandas as pd
 import pytest
 
 pytestmark = pytest.mark.mlflow
-pytest.importorskip("mlflow")
 
 
 def test_pyfunc_del_panel_devuelve_las_mismas_probabilidades(tmp_path):
+    pytest.importorskip("mlflow.tracking")
+    pytest.importorskip("skops")
     import mlflow
     from sklearn.linear_model import LogisticRegression
 
@@ -24,6 +25,8 @@ def test_pyfunc_del_panel_devuelve_las_mismas_probabilidades(tmp_path):
 
 
 def test_blend_voting_heterogeneo_paridad_skops_y_joblib(tmp_path):
+    pytest.importorskip("mlflow.tracking")
+    pytest.importorskip("skops")
     import mlflow
     from sklearn.compose import ColumnTransformer
     from sklearn.ensemble import HistGradientBoostingClassifier, VotingClassifier
