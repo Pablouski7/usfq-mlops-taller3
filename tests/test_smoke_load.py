@@ -57,3 +57,16 @@ def test_load_test_contra_asgi_local():
         assert lv["latency_ms"]["p50"] <= lv["latency_ms"]["p95"] <= lv["latency_ms"]["p99"]
     md = render_load_md(report)
     assert "Throughput (req/s)" in md
+
+
+def test_cloud_evidence_dry_run():
+    import subprocess
+    from pathlib import Path
+
+    script = Path(__file__).resolve().parents[1] / "scripts" / "cloud_evidence.sh"
+    proc = subprocess.run(["bash", str(script), "--dry-run"], capture_output=True, text=True)
+    assert proc.returncode == 0, proc.stderr
+    assert "gcloud run services describe taller3-api" in proc.stdout
+    assert "gcloud run services get-iam-policy taller3-api" in proc.stdout
+    assert "smoke_test.py" in proc.stdout
+    assert "load_test.py" in proc.stdout
