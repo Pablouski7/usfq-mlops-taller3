@@ -2,11 +2,12 @@
   "bindings": [
     {
       "members": [
+        "allUsers",
         "serviceAccount:gh-deployer@usfq-mlops-t3-ph.iam.gserviceaccount.com"
       ],
       "role": "roles/run.invoker"
     }
   ],
-  "etag": "BwZi4wLg35k=",
+  "etag": "BwZi_Z2dqv0=",
   "version": 1
 }

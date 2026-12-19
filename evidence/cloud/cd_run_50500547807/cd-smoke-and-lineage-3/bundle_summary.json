@@ -1,0 +1,11 @@
+{
+  "status": "verified",
+  "source_uri": "gs://usfq-mlops-t3-ph-releases/releases/afectacion-vial-canton-semana/v2/release-v2.tar.gz",
+  "registered_model": "afectacion-vial-canton-semana",
+  "model_version": "2",
+  "run_id": "70a4ccd3ed7b461c8128651649b5bb17",
+  "model_sha256": "3dbd8a9a1ffa63d4eedf5b4f173c8ef77971e0581e6220c29a69307e8369192d",
+  "bundle_sha256": "8f205068ec01db7c43cd048fc38f7f6c1f7834e082ab8f0e086c191daa72c7d4",
+  "target_dir": "release",
+  "verified_files": 7
+}
