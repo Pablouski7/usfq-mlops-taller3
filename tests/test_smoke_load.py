@@ -36,6 +36,24 @@ def test_smoke_test_require_auth_sin_token_falla():
         run_smoke_checks(base_url="http://testserver", token=None, require_auth=True)
 
 
+def test_smoke_test_expect_public_contra_asgi_local():
+    with TestClient(app) as tc:
+        report = run_smoke_checks(
+            base_url="http://testserver",
+            expect_public=True,
+            transport=tc._transport,
+        )
+    assert report["all_passed"] is True
+    assert report["auth_mode"] == "public_unauthenticated"
+    assert report["checks"][0]["name"] == "public_access_allowed"
+    assert report["passed_count"] == report["total_count"] == 7
+
+
+def test_smoke_test_flags_excluyentes():
+    with pytest.raises(ValueError, match="excluyentes"):
+        run_smoke_checks(base_url="http://testserver", token="x", require_auth=True, expect_public=True)
+
+
 def test_load_test_contra_asgi_local():
     with TestClient(app):
         transport = httpx.ASGITransport(app=app)
@@ -70,3 +88,4 @@ def test_cloud_evidence_dry_run():
     assert "gcloud run services get-iam-policy taller3-api" in proc.stdout
     assert "smoke_test.py" in proc.stdout
     assert "load_test.py" in proc.stdout
+    assert "--expect-public" in proc.stdout

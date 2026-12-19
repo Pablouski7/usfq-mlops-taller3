@@ -1,0 +1,102 @@
+{
+  "timestamp_utc": "2026-12-18T18:34:27+00:00",
+  "target_url": "https://taller3-api-xmovolkgva-uc.a.run.app",
+  "endpoint": "/predict",
+  "method": "POST",
+  "auth_mode": "bearer_id_token",
+  "requests_per_level": 80,
+  "concurrencies": [
+    1,
+    5,
+    10,
+    20
+  ],
+  "warmup_requests": 3,
+  "warmup_latencies_ms": [
+    960.87,
+    202.89,
+    204.93
+  ],
+  "levels": [
+    {
+      "concurrency": 1,
+      "requests": 80,
+      "successes": 80,
+      "errors": 0,
+      "error_rate_pct": 0.0,
+      "wall_time_s": 11.567,
+      "throughput_rps": 6.92,
+      "latency_ms": {
+        "min": 125.79,
+        "mean": 144.5,
+        "p50": 135.92,
+        "p95": 204.68,
+        "p99": 241.26,
+        "max": 272.74
+      },
+      "status_counts": {
+        "200": 80
+      }
+    },
+    {
+      "concurrency": 5,
+      "requests": 80,
+      "successes": 80,
+      "errors": 0,
+      "error_rate_pct": 0.0,
+      "wall_time_s": 4.897,
+      "throughput_rps": 16.34,
+      "latency_ms": {
+        "min": 131.81,
+        "mean": 300.22,
+        "p50": 300.51,
+        "p95": 404.95,
+        "p99": 473.56,
+        "max": 474.08
+      },
+      "status_counts": {
+        "200": 80
+      }
+    },
+    {
+      "concurrency": 10,
+      "requests": 80,
+      "successes": 80,
+      "errors": 0,
+      "error_rate_pct": 0.0,
+      "wall_time_s": 10.732,
+      "throughput_rps": 7.45,
+      "latency_ms": {
+        "min": 149.67,
+        "mean": 1135.9,
+        "p50": 409.04,
+        "p95": 8371.43,
+        "p99": 9783.51,
+        "max": 9855.0
+      },
+      "status_counts": {
+        "200": 80
+      }
+    },
+    {
+      "concurrency": 20,
+      "requests": 80,
+      "successes": 80,
+      "errors": 0,
+      "error_rate_pct": 0.0,
+      "wall_time_s": 2.645,
+      "throughput_rps": 30.25,
+      "latency_ms": {
+        "min": 144.54,
+        "mean": 629.36,
+        "p50": 761.63,
+        "p95": 967.71,
+        "p99": 1139.94,
+        "max": 1178.47
+      },
+      "status_counts": {
+        "200": 80
+      }
+    }
+  ]
+}

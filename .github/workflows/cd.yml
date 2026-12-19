@@ -49,7 +49,7 @@ env:
 
 jobs:
   deploy-and-smoke:
-    name: Despliegue autenticado por digest y smoke tests
+    name: Despliegue por digest y smoke tests
     runs-on: ubuntu-latest
     steps:
       - name: Checkout del repositorio
@@ -148,7 +148,6 @@ jobs:
             --project="${PROJECT_ID}" \
             --region="${REGION}" \
             --image="${{ steps.build-push.outputs.image_by_digest }}" \
-            --no-allow-unauthenticated \
             --service-account="${RUNTIME_SA}" \
             --concurrency=20 \
             --cpu=1 \
@@ -213,24 +212,17 @@ jobs:
           IMAGE_DIGEST: ${{ steps.build-push.outputs.image_digest }}
           IMAGE_BY_DIGEST: ${{ steps.build-push.outputs.image_by_digest }}
 
-      - id: auth-smoke
-        name: Emitir ID token OIDC para smoke tests autenticados
-        uses: google-github-actions/auth@v2
-        with:
-          workload_identity_provider: ${{ env.WIF_PROVIDER }}
-          service_account: ${{ env.DEPLOY_SA }}
-          token_format: id_token
-          id_token_audience: ${{ steps.deploy.outputs.service_url }}
-          id_token_include_email: true
-
-      - name: Ejecutar smoke tests autenticados contra Cloud Run
+      # El servicio es público por decisión de entrega (allUsers con roles/run.invoker,
+      # otorgado una vez por el dueño del proyecto). El deploy no pasa
+      # --allow-unauthenticated ni --no-allow-unauthenticated, así gh-deployer no
+      # necesita permisos de setIamPolicy y la política IAM existente se conserva.
+      - name: Ejecutar smoke tests contra Cloud Run (acceso público)
         env:
           CLOUD_RUN_URL: ${{ steps.deploy.outputs.service_url }}
-          CLOUD_RUN_ID_TOKEN: ${{ steps.auth-smoke.outputs.id_token }}
         run: |
           python scripts/smoke_test.py \
             --url "${CLOUD_RUN_URL}" \
-            --require-auth \
+            --expect-public \
             --manifest release/manifest.json \
             --input-example release/input_example.json \
             --output-json cd_artifacts/smoke_cloud.json \

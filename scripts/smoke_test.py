@@ -9,7 +9,10 @@ Uso:
     # Local (contenedor Docker en :8080):
     python scripts/smoke_test.py --url http://127.0.0.1:8080
 
-    # Cloud Run autenticado:
+    # Cloud Run público (allUsers con roles/run.invoker, configuración de entrega):
+    python scripts/smoke_test.py --url https://taller3-api-xxxx.a.run.app --expect-public
+
+    # Cloud Run autenticado (si se vuelve a cerrar el servicio):
     CLOUD_RUN_ID_TOKEN="$(gcloud auth print-identity-token)" \
       python scripts/smoke_test.py --url https://taller3-api-xxxx.a.run.app --require-auth
 """
@@ -42,6 +45,7 @@ def run_smoke_checks(
     base_url: str,
     token: str | None = None,
     require_auth: bool = False,
+    expect_public: bool = False,
     manifest_path: Path = DEFAULT_MANIFEST,
     input_example_path: Path = DEFAULT_EXAMPLE,
     canton: str = "Quito",
@@ -61,13 +65,27 @@ def run_smoke_checks(
 
     if require_auth and not token:
         raise ValueError("Se activó --require-auth pero no se proporcionó token (--token o CLOUD_RUN_ID_TOKEN).")
+    if require_auth and expect_public:
+        raise ValueError("--require-auth y --expect-public son excluyentes.")
 
     auth_headers = {"Authorization": f"Bearer {token}"} if token else {}
     checks: list[dict[str, Any]] = []
 
     with httpx.Client(timeout=timeout, transport=transport) as client:
         # 1. Rechazo sin token cuando el servicio requiere autenticación (Cloud Run)
-        if require_auth or token:
+        if expect_public:
+            resp, ms = _timed_request(client, "GET", f"{base_url}/health")
+            passed = resp.status_code == 200
+            checks.append({
+                "name": "public_access_allowed",
+                "endpoint": "GET /health (sin token)",
+                "expected_status": "200",
+                "status_code": resp.status_code,
+                "latency_ms": ms,
+                "passed": passed,
+                "detail": "Servicio público accesible sin credenciales" if passed else f"Respuesta inesperada: {resp.status_code}",
+            })
+        elif require_auth or token:
             resp, ms = _timed_request(client, "GET", f"{base_url}/health")
             passed = resp.status_code in (401, 403)
             checks.append({
@@ -207,7 +225,7 @@ def run_smoke_checks(
     return {
         "timestamp_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "target_url": base_url,
-        "auth_mode": "bearer_id_token" if token else "unauthenticated_local",
+        "auth_mode": "bearer_id_token" if token else ("public_unauthenticated" if expect_public else "unauthenticated_local"),
         "expected_model": expected_model,
         "expected_version": expected_version,
         "expected_model_sha256": expected_sha,
@@ -254,6 +272,7 @@ def main() -> None:
         help="ID token OIDC Bearer (por defecto lee CLOUD_RUN_ID_TOKEN o ID_TOKEN)",
     )
     ap.add_argument("--require-auth", action="store_true", help="exige token y verifica rechazo 401/403 sin token")
+    ap.add_argument("--expect-public", action="store_true", help="verifica que el servicio responda 200 sin token (acceso público)")
     ap.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)
     ap.add_argument("--input-example", type=Path, default=DEFAULT_EXAMPLE)
     ap.add_argument("--canton", default="Quito")
@@ -266,6 +285,7 @@ def main() -> None:
         base_url=args.url,
         token=args.token,
         require_auth=args.require_auth,
+        expect_public=args.expect_public,
         manifest_path=args.manifest,
         input_example_path=args.input_example,
         canton=args.canton,

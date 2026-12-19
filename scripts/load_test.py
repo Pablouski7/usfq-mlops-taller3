@@ -169,7 +169,7 @@ async def run_load_suite(
         "target_url": base_url,
         "endpoint": endpoint,
         "method": method,
-        "auth_mode": "bearer_id_token" if token else "unauthenticated_local",
+        "auth_mode": "bearer_id_token" if token else ("public_unauthenticated" if base_url.startswith("https://") else "unauthenticated_local"),
         "requests_per_level": n_requests,
         "concurrencies": list(concurrencies),
         "warmup_requests": warmup,

@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
 # Recolecta evidencias de Cloud Run tras el despliegue (describe, revisiones, digest,
-# política IAM) y ejecuta smoke tests + prueba de carga autenticados con ID token,
-# guardando todas las salidas en evidence/cloud/ sin registrar nunca el token.
+# política IAM) y ejecuta smoke tests + prueba de carga. Por defecto asume el
+# servicio público (allUsers con roles/run.invoker, configuración de entrega) y
+# no usa token; con --auth usa un ID token OIDC y verifica el rechazo sin token.
+# Guarda todas las salidas en evidence/cloud/ sin registrar nunca el token.
 #
 # Uso:
-#   ./scripts/cloud_evidence.sh
+#   ./scripts/cloud_evidence.sh            # servicio público
+#   ./scripts/cloud_evidence.sh --auth     # servicio privado con ID token
 #   ./scripts/cloud_evidence.sh --dry-run
 #   ./scripts/cloud_evidence.sh --project usfq-mlops-t3-ph --region us-central1 --service taller3-api
 set -euo pipefail
@@ -18,6 +21,7 @@ PYTHON_BIN="${PYTHON_BIN:-python3}"
 LOAD_REQUESTS="${LOAD_REQUESTS:-80}"
 LOAD_CONCURRENCIES="${LOAD_CONCURRENCIES:-1,5,10,20}"
 DRY_RUN=0
+AUTH_MODE=public
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -29,8 +33,10 @@ while [[ $# -gt 0 ]]; do
     --requests) LOAD_REQUESTS="$2"; shift 2 ;;
     --concurrencies) LOAD_CONCURRENCIES="$2"; shift 2 ;;
     --dry-run) DRY_RUN=1; shift ;;
+    --auth) AUTH_MODE=auth; shift ;;
+    --public) AUTH_MODE=public; shift ;;
     -h|--help)
-      sed -n '2,10p' "$0"
+      sed -n '2,13p' "$0"
       exit 0
       ;;
     *)
@@ -45,8 +51,12 @@ if [[ "${DRY_RUN}" -eq 1 ]]; then
   echo "[DRY-RUN] gcloud run services describe ${SERVICE_NAME} --project=${PROJECT_ID} --region=${REGION} --format=json > ${OUT_DIR}/service_describe.json"
   echo "[DRY-RUN] gcloud run revisions list --service=${SERVICE_NAME} --project=${PROJECT_ID} --region=${REGION} --format=json > ${OUT_DIR}/revisions.json"
   echo "[DRY-RUN] gcloud run services get-iam-policy ${SERVICE_NAME} --project=${PROJECT_ID} --region=${REGION} --format=json > ${OUT_DIR}/iam_policy.json"
-  echo "[DRY-RUN] CLOUD_RUN_ID_TOKEN=<gcloud auth print-identity-token> ${PYTHON_BIN} ${ROOT_DIR}/scripts/smoke_test.py --url <SERVICE_URL> --require-auth --output-json ${OUT_DIR}/smoke_cloud.json --output-md ${OUT_DIR}/smoke_cloud.md"
-  echo "[DRY-RUN] CLOUD_RUN_ID_TOKEN=<gcloud auth print-identity-token> ${PYTHON_BIN} ${ROOT_DIR}/scripts/load_test.py --url <SERVICE_URL> --endpoint /predict --requests ${LOAD_REQUESTS} --concurrencies ${LOAD_CONCURRENCIES} --warmup 3 --output-json ${OUT_DIR}/load_cloud.json --output-md ${OUT_DIR}/load_cloud.md"
+  if [[ "${AUTH_MODE}" == "auth" ]]; then
+    echo "[DRY-RUN] CLOUD_RUN_ID_TOKEN=<gcloud auth print-identity-token> ${PYTHON_BIN} ${ROOT_DIR}/scripts/smoke_test.py --url <SERVICE_URL> --require-auth --output-json ${OUT_DIR}/smoke_cloud.json --output-md ${OUT_DIR}/smoke_cloud.md"
+  else
+    echo "[DRY-RUN] ${PYTHON_BIN} ${ROOT_DIR}/scripts/smoke_test.py --url <SERVICE_URL> --expect-public --output-json ${OUT_DIR}/smoke_cloud.json --output-md ${OUT_DIR}/smoke_cloud.md"
+  fi
+  echo "[DRY-RUN] (token solo con --auth) ${PYTHON_BIN} ${ROOT_DIR}/scripts/load_test.py --url <SERVICE_URL> --endpoint /predict --requests ${LOAD_REQUESTS} --concurrencies ${LOAD_CONCURRENCIES} --warmup 3 --output-json ${OUT_DIR}/load_cloud.json --output-md ${OUT_DIR}/load_cloud.md"
   exit 0
 fi
 
@@ -118,29 +128,35 @@ echo "  URL:      ${SERVICE_URL}"
 echo "  Revisión: ${LATEST_REVISION}"
 echo "  Digest:   ${IMAGE_DIGEST}"
 
-# Si CLOUD_RUN_ID_TOKEN ya viene en el entorno (p. ej. emitido desde ADC con
-# scripts/adc_id_token.py), se usa tal cual. Si no, se pide a gcloud.
-# Nota: las cuentas de usuario en gcloud no admiten --audiences en print-identity-token;
-# las cuentas de servicio sí. Probamos primero con --audiences y caemos al token por defecto.
-if [[ -n "${CLOUD_RUN_ID_TOKEN:-}" ]]; then
-  :
-elif TOKEN="$(gcloud auth print-identity-token --audiences="${SERVICE_URL}" 2>/dev/null)"; then
-  CLOUD_RUN_ID_TOKEN="${TOKEN}"
+SMOKE_MODE_ARGS=(--expect-public)
+if [[ "${AUTH_MODE}" == "auth" ]]; then
+  # Si CLOUD_RUN_ID_TOKEN ya viene en el entorno (p. ej. emitido desde ADC con
+  # scripts/adc_id_token.py), se usa tal cual. Si no, se pide a gcloud.
+  # Nota: las cuentas de usuario en gcloud no admiten --audiences en print-identity-token;
+  # las cuentas de servicio sí. Probamos primero con --audiences y caemos al token por defecto.
+  if [[ -n "${CLOUD_RUN_ID_TOKEN:-}" ]]; then
+    :
+  elif TOKEN="$(gcloud auth print-identity-token --audiences="${SERVICE_URL}" 2>/dev/null)"; then
+    CLOUD_RUN_ID_TOKEN="${TOKEN}"
+  else
+    CLOUD_RUN_ID_TOKEN="$(gcloud auth print-identity-token)"
+  fi
+  export CLOUD_RUN_ID_TOKEN
+  SMOKE_MODE_ARGS=(--require-auth)
 else
-  CLOUD_RUN_ID_TOKEN="$(gcloud auth print-identity-token)"
+  unset CLOUD_RUN_ID_TOKEN ID_TOKEN || true
 fi
-export CLOUD_RUN_ID_TOKEN
 
-echo "4/5 Ejecutando smoke tests autenticados contra ${SERVICE_URL}..."
+echo "4/5 Ejecutando smoke tests (${AUTH_MODE}) contra ${SERVICE_URL}..."
 "${PYTHON_BIN}" "${ROOT_DIR}/scripts/smoke_test.py" \
   --url "${SERVICE_URL}" \
-  --require-auth \
+  "${SMOKE_MODE_ARGS[@]}" \
   --manifest "${ROOT_DIR}/release/manifest.json" \
   --input-example "${ROOT_DIR}/release/input_example.json" \
   --output-json "${OUT_DIR}/smoke_cloud.json" \
   --output-md "${OUT_DIR}/smoke_cloud.md"
 
-echo "5/5 Ejecutando prueba de carga autenticada contra ${SERVICE_URL}/predict..."
+echo "5/5 Ejecutando prueba de carga (${AUTH_MODE}) contra ${SERVICE_URL}/predict..."
 "${PYTHON_BIN}" "${ROOT_DIR}/scripts/load_test.py" \
   --url "${SERVICE_URL}" \
   --endpoint /predict \

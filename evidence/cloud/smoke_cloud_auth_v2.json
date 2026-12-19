@@ -1,0 +1,104 @@
+{
+  "timestamp_utc": "2026-12-18T18:33:54+00:00",
+  "target_url": "https://taller3-api-xmovolkgva-uc.a.run.app",
+  "auth_mode": "bearer_id_token",
+  "expected_model": "afectacion-vial-canton-semana",
+  "expected_version": "2",
+  "expected_model_sha256": "3dbd8a9a1ffa63d4eedf5b4f173c8ef77971e0581e6220c29a69307e8369192d",
+  "all_passed": true,
+  "passed_count": 7,
+  "total_count": 7,
+  "checks": [
+    {
+      "name": "unauthenticated_rejected",
+      "endpoint": "GET /health (sin token)",
+      "expected_status": "401/403",
+      "status_code": 403,
+      "latency_ms": 450.52,
+      "passed": true,
+      "detail": "Acceso sin token rechazado correctamente"
+    },
+    {
+      "name": "health_ok_and_version",
+      "endpoint": "GET /health",
+      "expected_status": "200",
+      "status_code": 200,
+      "latency_ms": 303.94,
+      "passed": true,
+      "detail": "model=afectacion-vial-canton-semana v2 n_features=61 sha256=3dbd8a9a1ffa",
+      "response": {
+        "status": "ok",
+        "registered_model": "afectacion-vial-canton-semana",
+        "model_version": "2",
+        "model_sha256": "3dbd8a9a1ffa63d4eedf5b4f173c8ef77971e0581e6220c29a69307e8369192d",
+        "n_features": 61
+      }
+    },
+    {
+      "name": "predict_valid",
+      "endpoint": "POST /predict (input_example[0])",
+      "expected_status": "200",
+      "status_code": 200,
+      "latency_ms": 206.24,
+      "passed": true,
+      "detail": "pred=0 prob=0.001049029865870932 v2",
+      "response": {
+        "afectacion_predicha": 0,
+        "probability": 0.001049029865870932,
+        "probability_raw": 0.0011101146392617505,
+        "calibrated": true,
+        "model_version": "2",
+        "run_id": "70a4ccd3ed7b461c8128651649b5bb17"
+      }
+    },
+    {
+      "name": "predict_invalid_empty",
+      "endpoint": "POST /predict ({})",
+      "expected_status": "422",
+      "status_code": 422,
+      "latency_ms": 255.87,
+      "passed": true,
+      "detail": "Payload vacío rechazado con HTTP 422"
+    },
+    {
+      "name": "predict_invalid_domain",
+      "endpoint": "POST /predict (y_lag1=-1.0)",
+      "expected_status": "422",
+      "status_code": 422,
+      "latency_ms": 203.62,
+      "passed": true,
+      "detail": "Valor fuera de dominio rechazado con HTTP 422"
+    },
+    {
+      "name": "predict_canton_valid",
+      "endpoint": "POST /predict/canton (Quito)",
+      "expected_status": "200",
+      "status_code": 200,
+      "latency_ms": 204.26,
+      "passed": true,
+      "detail": "canton=Quito semana=2026-08-31 prob=0.22429622100958427",
+      "response": {
+        "afectacion_predicha": 0,
+        "probability": 0.22429622100958427,
+        "probability_raw": 0.24283112939476836,
+        "calibrated": true,
+        "model_version": "2",
+        "run_id": "70a4ccd3ed7b461c8128651649b5bb17",
+        "canton_id": "8360857B23484517950931",
+        "canton": "Quito",
+        "provincia": "PICHINCHA",
+        "region": "sierra",
+        "semana": "2026-08-31"
+      }
+    },
+    {
+      "name": "predict_canton_not_found",
+      "endpoint": "POST /predict/canton (inexistente)",
+      "expected_status": "404",
+      "status_code": 404,
+      "latency_ms": 205.55,
+      "passed": true,
+      "detail": "Cantón inexistente rechazado con HTTP 404"
+    }
+  ]
+}
