@@ -1,3 +1,3 @@
-=== docker images taller3-api:ci (Pandora) ===
+=== docker images taller3-api:ci (contenedor local) ===
 IMAGE            ID             DISK USAGE   CONTENT SIZE   EXTRA
 taller3-api:ci   9f5118d53273        468MB             0B        

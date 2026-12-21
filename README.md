@@ -110,7 +110,7 @@ Git commit (GITHUB_SHA)
 | SHA-256 del bundle (`tar.gz`) | `8f205068ec01db7c43cd048fc38f7f6c1f7834e082ab8f0e086c191daa72c7d4` |
 | Imagen en Artifact Registry (por digest) | `us-central1-docker.pkg.dev/usfq-mlops-t3-ph/taller3/taller3-api@sha256:40e3a86dc240835c3908e45ad9b60e2df85611eda28868cdf3c96ba852c67f84` (el mismo digest figura en la revisión, [`service_summary.json`](evidence/cloud/service_summary.json); imágenes previas: pública sin front `@sha256:4ee4a890...`, `v2` autenticada `@sha256:295e1545...`) |
 | Revisión y URL de Cloud Run | `taller3-api-00005-vsr` (`100%` tráfico) · `https://taller3-api-xmovolkgva-uc.a.run.app` ([`service_summary.json`](evidence/cloud/service_summary.json)) |
-| Modelo registrado, versión y MLflow `run_id` | `afectacion-vial-canton-semana` `v2` (`@candidate`, `run_id` `70a4ccd3ed7b461c8128651649b5bb17`, `61` features SGR-only; en el servidor MLflow de Pandora el run migrado es `415b6fa2038a47e6907b59d3afb06b64`, enlazado por la etiqueta `run_id_original_local`; capturas en [`mlflow/evidence/figures/`](mlflow/evidence/figures/)) |
+| Modelo registrado, versión y MLflow `run_id` | `afectacion-vial-canton-semana` `v2` (`@candidate`, `run_id` `70a4ccd3ed7b461c8128651649b5bb17`, `61` features SGR-only; en el servidor MLflow privado el run migrado es `415b6fa2038a47e6907b59d3afb06b64`, enlazado por la etiqueta `run_id_original_local`; capturas en [`mlflow/evidence/figures/`](mlflow/evidence/figures/)) |
 | SHA-256 de `model.joblib` | `3dbd8a9a1ffa63d4eedf5b4f173c8ef77971e0581e6220c29a69307e8369192d` |
 | Despliegue previo `v2` público sin front | Revisión `taller3-api-00004-tgh` (`git-sha=de87f20214bc`, run CD [`50500547807`](https://github.com/Pablouski7/usfq-mlops-taller3/actions/runs/50500547807), [`cd_run_50500547807`](evidence/cloud/cd_run_50500547807/cd-smoke-and-lineage-3/deploy_lineage.json)) |
 | Despliegue previo `v2` autenticado | Revisión `taller3-api-00003-k9g` (`git-sha=3835ab448b92`, run CD [`50361215291`](https://github.com/Pablouski7/usfq-mlops-taller3/actions/runs/50361215291), [`cd_run_50361215291`](evidence/cloud/cd_run_50361215291/cd-smoke-and-lineage-2/deploy_lineage.json)) |
@@ -157,7 +157,7 @@ Se dispara en `push` a `main` sobre rutas relevantes (`app/**`, `release/manifes
 
 ### Resultados de smoke tests
 
-- **Contenedor en Pandora (`PORT=8080`, [`evidence/local/smoke_local.md`](evidence/local/smoke_local.md)):** `6/6 PASS` contra `taller3-api:ci` (`468 MB` en disco, [`evidence/local/docker_info.txt`](evidence/local/docker_info.txt)):
+- **Contenedor local (`PORT=8080`, [`evidence/local/smoke_local.md`](evidence/local/smoke_local.md)):** `6/6 PASS` contra `taller3-api:ci` (`468 MB` en disco, [`evidence/local/docker_info.txt`](evidence/local/docker_info.txt)):
   - `GET /health` → `200` (`3.58 ms`, `afectacion-vial-canton-semana v2`, `61` features, `sha256=3dbd8a9a1ffa...`)
   - `POST /predict` válido (`input_example[0]`) → `200` (`59.34 ms`, `pred=0`, `prob=0.001049029865870932`, `v2`)
   - `POST /predict` inválido (`{}` y `y_lag1=-1.0`) → `422` (`2.79 ms` / `1.69 ms`)
@@ -166,7 +166,7 @@ Se dispara en `push` a `main` sobre rutas relevantes (`app/**`, `release/manifes
 - **Cloud Run público (`taller3-api-00005-vsr`, `us-central1`, `https://taller3-api-xmovolkgva-uc.a.run.app`):** **`7/7 PASS`** tanto en el paso de verificación automática del CD ([`cd_run_50716860833/.../smoke_cloud.md`](evidence/cloud/cd_run_50716860833/cd-smoke-and-lineage-4/smoke_cloud.md)) como en la auditoría externa con [`scripts/cloud_evidence.sh`](scripts/cloud_evidence.sh) ([`evidence/cloud/smoke_cloud.md`](evidence/cloud/smoke_cloud.md), 2026-12-20):
   - `GET /health` sin credenciales → `200` (`225.14 ms`; acceso público habilitado)
   - `GET /health` → `200` (`103.56 ms`, `afectacion-vial-canton-semana v2`, `61` features, `sha256=3dbd8a9a1ffa...`)
-  - `POST /predict` válido (`input_example[0]`) → `200` (`184.99 ms`, `pred=0`, `prob=0.001049029865870932`, `v2`, idéntico bit a bit al contenedor en Pandora)
+  - `POST /predict` válido (`input_example[0]`) → `200` (`184.99 ms`, `pred=0`, `prob=0.001049029865870932`, `v2`, idéntico bit a bit al contenedor local)
   - `POST /predict` inválido (`{}` y `y_lag1=-1.0`) → `422` (`107.14 ms` / `106.03 ms`)
   - `POST /predict/canton` (`Quito`) → `200` (`155.02 ms`, `semana=2026-08-31`, `prob=0.22429622100958427`)
   - `POST /predict/canton` inexistente → `404` (`188.57 ms`)
@@ -213,7 +213,7 @@ gcloud run services remove-iam-policy-binding taller3-api \
 
 ## Pruebas de carga, concurrencia y escalado
 
-### Evidencia medida en contenedor en Pandora (`PORT=8080`, `POST /predict`, `v2`)
+### Evidencia medida en contenedor local (`PORT=8080`, `POST /predict`, `v2`)
 
 Ejecución de [`scripts/load_test.py`](scripts/load_test.py) (`N=80` peticiones por nivel, `320` peticiones totales, calentamiento de 3 peticiones: `50.91 ms`, `28.87 ms`, `28.26 ms`; detalle en [`evidence/local/load_local.json`](evidence/local/load_local.json) y [`evidence/local/load_local.md`](evidence/local/load_local.md)):
 
@@ -239,7 +239,7 @@ Otras dos corridas (servicio autenticado del 2026-12-18 y revisión con front de
 
 ### Comparación local vs Cloud Run y análisis de concurrencia/escalado
 
-| Concurrencia | Throughput Pandora (req/s) | Throughput Cloud Run (req/s) | p50 Pandora / nube (ms) | p95 Pandora / nube (ms) | Errores (Pandora / nube) |
+| Concurrencia | Throughput local (req/s) | Throughput Cloud Run (req/s) | p50 local / nube (ms) | p95 local / nube (ms) | Errores (local / nube) |
 |---:|---:|---:|---:|---:|---:|
 | 1 | 32.73 | 6.95 | 29.41 / 142.16 | 32.94 / 161.31 | 0% / 0% |
 | 5 | 23.61 | 16.83 | 203.47 / 298.10 | 291.12 / 386.20 | 0% / 0% |
@@ -247,7 +247,7 @@ Otras dos corridas (servicio autenticado del 2026-12-18 y revisión con front de
 | 20 | 20.05 | **35.32** | 942.52 / **515.08** | 1271.08 / **951.93** | 0% / 0% |
 
 - **Configuración elegida:** `--cpu=1 --memory=512Mi --concurrency=20 --min-instances=0 --max-instances=3`.
-- **Latencia base y efecto de red (`c=1` y `c=5`):** en una sola instancia en Pandora la inferencia `POST /predict` (`DataFrame` + `VotingClassifier` en `scikit-learn`, acotada por CPU en un proceso `uvicorn`) tarda `p50 = 29.41 ms`. En Cloud Run (`us-central1`), `c=1` marca `p50 = 142.16 ms` porque suma ~110 ms de latencia de red ida y vuelta (RTT desde Ecuador a Iowa) y TLS. Quitar la validación del ID token no cambió la latencia base de forma apreciable (`135.92 ms` autenticado vs `142.16 ms` público).
+- **Latencia base y efecto de red (`c=1` y `c=5`):** en una sola instancia local la inferencia `POST /predict` (`DataFrame` + `VotingClassifier` en `scikit-learn`, acotada por CPU en un proceso `uvicorn`) tarda `p50 = 29.41 ms`. En Cloud Run (`us-central1`), `c=1` marca `p50 = 142.16 ms` porque suma ~110 ms de latencia de red ida y vuelta (RTT desde Ecuador a Iowa) y TLS. Quitar la validación del ID token no cambió la latencia base de forma apreciable (`135.92 ms` autenticado vs `142.16 ms` público).
 - **Arranque en frío al escalar (`c=10`):** en la corrida autenticada del 2026-12-18 el tramo `c=10` tuvo una cola de latencia (`p95 = 8.37 s`, `p99 = 9.78 s`) porque la CPU de la primera instancia superó el umbral de autoescalado y Cloud Run lanzó instancias nuevas desde cero (*cold start* de Python + `scikit-learn` + carga y verificación SHA-256 de `model.joblib` en `lifespan`). En la corrida pública del 2026-12-19 el mismo tramo no presentó esa cola (`p95 = 650.05 ms`). La diferencia depende de cuándo arranca cada instancia, no del modo de acceso. En ambos casos **no hubo errores (`0.00%`)**.
 - **Ganancia de escalado horizontal en `c=20`:** con varias instancias calientes (hasta `--max-instances=3`), Cloud Run superó al contenedor único en rendimiento (`35.32 req/s` vs `20.05 req/s`, **+76%**) y en latencia (`p50 = 515.08 ms` vs `942.52 ms`, `p95 = 951.93 ms` vs `1271.08 ms`, **-25%**). Esto confirma el beneficio del escalado horizontal y el compromiso de `--min-instances=0`: costo `$0.00` en reposo a cambio de *cold starts* ocasionales en picos, que en un servicio con SLA estricto se mitigarían con `--min-instances=1`.
 
