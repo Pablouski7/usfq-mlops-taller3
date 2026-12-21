@@ -10,10 +10,10 @@ import joblib
 import math
 import numpy as np
 import pandas as pd
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from scipy.special import expit, logit
 
 from app.schemas import (
@@ -101,6 +101,56 @@ def _json_safe(obj):
 @app.exception_handler(RequestValidationError)
 async def validation_exception_handler(_request: Request, exc: RequestValidationError):
     return JSONResponse(status_code=422, content={"detail": jsonable_encoder(_json_safe(exc.errors()))})
+
+
+STATIC_DIR = Path(__file__).resolve().parent / "static"
+
+
+@app.get("/", include_in_schema=False)
+def front():
+    """Front mínimo para probar el servicio desde el navegador (consume la propia API)."""
+    return FileResponse(STATIC_DIR / "index.html", media_type="text/html")
+
+
+@app.get("/cantones")
+def cantones():
+    """Lista de cantones disponibles en la tabla precomputada (para el selector del front)."""
+    recs = sorted(app.state.canton_by_id.values(), key=lambda r: (r["provincia"], r["canton"]))
+    return [
+        {k: r[k] for k in ("canton_id", "canton", "provincia", "region", "semana")}
+        for r in recs
+    ]
+
+
+def _ranking_cache(state) -> list[dict]:
+    cached = getattr(state, "ranking", None)
+    if cached is not None:
+        return cached
+    cols = state.input_columns
+    recs = list(state.canton_by_id.values())
+    frame = pd.DataFrame([{c: r["features"][c] for c in cols} for r in recs], columns=cols)
+    for c in cols:
+        if c not in CAT_COLS:
+            frame[c] = frame[c].astype("float64")
+    pos_idx = list(state.model.classes_).index(1)
+    p_raw = state.model.predict_proba(frame)[:, pos_idx]
+    out = []
+    for r, pr in zip(recs, p_raw):
+        out.append({
+            "canton_id": r["canton_id"], "canton": r["canton"], "provincia": r["provincia"],
+            "region": r["region"], "semana": r["semana"],
+            "probability": _apply_platt(float(pr), state.platt_a, state.platt_b),
+        })
+    out.sort(key=lambda d: d["probability"], reverse=True)
+    state.ranking = out
+    return out
+
+
+@app.get("/ranking")
+def ranking(top: int = Query(10, ge=1, le=300)):
+    """Cantones ordenados por probabilidad calibrada para la semana precomputada."""
+    rows = _ranking_cache(app.state)
+    return {"model_version": app.state.version, "run_id": app.state.run_id, "items": rows[:top]}
 
 
 @app.get("/health")

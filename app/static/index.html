@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Afectación vial por cantón · Taller 3 MLOps</title>
+<style>
+  :root { --bg:#f6f5f1; --card:#fff; --ink:#1d1d1b; --mut:#6b6a65; --line:#e2e0d8; --acc:#b4462a; --ok:#2f6b3a; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); }
+  main { max-width: 920px; margin: 0 auto; padding: 28px 18px 48px; }
+  h1 { font-size: 1.45rem; margin: 0 0 4px; }
+  p.sub { color: var(--mut); margin: 0 0 22px; }
+  .grid { display:grid; grid-template-columns: 1fr 1fr; gap:16px; }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px 18px; }
+  .card h2 { font-size: 1rem; margin: 0 0 10px; }
+  dl { display:grid; grid-template-columns:auto 1fr; gap:2px 12px; margin:0; font-size:.9rem; }
+  dt { color:var(--mut); } dd { margin:0; font-family: ui-monospace, monospace; word-break: break-all; }
+  select, button { font: inherit; padding: 8px 10px; border-radius: 7px; border:1px solid var(--line); }
+  select { width:100%; margin-bottom:10px; background:#fff; }
+  button { background: var(--ink); color:#fff; border-color: var(--ink); cursor:pointer; }
+  button.sec { background:#fff; color:var(--ink); }
+  .row { display:flex; gap:8px; flex-wrap: wrap; }
+  .prob { font-size: 2rem; font-weight: 650; margin: 12px 0 4px; }
+  .bar { height: 10px; background: var(--line); border-radius: 5px; overflow: hidden; }
+  .bar > span { display:block; height:100%; background: var(--acc); }
+  table { width:100%; border-collapse: collapse; font-size: .9rem; }
+  th, td { text-align:left; padding: 6px 4px; border-bottom: 1px solid var(--line); }
+  td.num, th.num { text-align:right; font-variant-numeric: tabular-nums; }
+  pre { background:#f1efe8; padding:10px; border-radius:7px; font-size:.8rem; overflow:auto; max-height: 220px; margin: 10px 0 0; }
+  .mut { color: var(--mut); font-size: .85rem; }
+  .ok { color: var(--ok); font-weight:600; }
+  footer { margin-top: 26px; color: var(--mut); font-size: .85rem; }
+  a { color: var(--acc); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Riesgo semanal de afectación vial por cantón (Ecuador)</h1>
+  <p class="sub">Probabilidad calibrada de que el cantón registre al menos un evento con afectación vial en la SGR la semana siguiente a la última semana con datos. Uso académico (USFQ MMIA 6024, Taller 3).</p>
+
+  <div class="grid">
+    <section class="card">
+      <h2>Estado del servicio <span id="st" class="mut">cargando…</span></h2>
+      <dl id="health"></dl>
+      <p class="mut" style="margin:10px 0 0">La primera petición puede tardar unos segundos si Cloud Run arranca una instancia en frío.</p>
+    </section>
+
+    <section class="card">
+      <h2>Predicción por cantón</h2>
+      <select id="canton" aria-label="Cantón"><option>cargando cantones…</option></select>
+      <div class="row">
+        <button id="go">Predecir</button>
+        <button id="bad" class="sec" title="Envía un cuerpo vacío a POST /predict">Probar entrada inválida</button>
+      </div>
+      <div id="res"></div>
+    </section>
+  </div>
+
+  <section class="card" style="margin-top:16px">
+    <h2>Top 10 cantones con mayor probabilidad <span id="semana" class="mut"></span></h2>
+    <table>
+      <thead><tr><th>#</th><th>Cantón</th><th>Provincia</th><th>Región</th><th class="num">Probabilidad</th></tr></thead>
+      <tbody id="rank"><tr><td colspan="5" class="mut">cargando…</td></tr></tbody>
+    </table>
+  </section>
+
+  <footer>
+    Endpoints: <code>GET /health</code>, <code>POST /predict</code>, <code>POST /predict/canton</code>, <code>GET /cantones</code>, <code>GET /ranking</code> ·
+    <a href="docs">documentación interactiva (/docs)</a> ·
+    <a href="https://github.com/Pablouski7/usfq-mlops-taller3">repositorio</a>
+  </footer>
+</main>
+<script>
+const pct = p => (100 * p).toFixed(1) + " %";
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+async function health() {
+  try {
+    const r = await fetch("health"); const h = await r.json();
+    document.getElementById("st").innerHTML = '<span class="ok">● ok</span>';
+    document.getElementById("health").innerHTML =
+      `<dt>Modelo</dt><dd>${esc(h.registered_model)}</dd>` +
+      `<dt>Versión</dt><dd>v${esc(h.model_version)}</dd>` +
+      `<dt>Features</dt><dd>${esc(h.n_features)}</dd>` +
+      `<dt>SHA-256</dt><dd>${esc(h.model_sha256.slice(0, 16))}…</dd>`;
+  } catch (e) { document.getElementById("st").textContent = "sin respuesta"; }
+}
+
+async function cantones() {
+  const r = await fetch("cantones"); const list = await r.json();
+  const sel = document.getElementById("canton"); sel.innerHTML = "";
+  let grp = null, prov = null;
+  for (const c of list) {
+    if (c.provincia !== prov) { prov = c.provincia; grp = document.createElement("optgroup"); grp.label = prov; sel.appendChild(grp); }
+    const o = document.createElement("option"); o.value = c.canton_id; o.textContent = c.canton; grp.appendChild(o);
+    if (c.canton.toUpperCase() === "QUITO") o.selected = true;
+  }
+}
+
+async function predict() {
+  const id = document.getElementById("canton").value;
+  const out = document.getElementById("res"); out.innerHTML = '<p class="mut">calculando…</p>';
+  const r = await fetch("predict/canton", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ canton_id: id }) });
+  const d = await r.json();
+  if (!r.ok) { out.innerHTML = `<pre>${r.status} ${esc(JSON.stringify(d, null, 2))}</pre>`; return; }
+  out.innerHTML =
+    `<div class="prob">${pct(d.probability)}</div>` +
+    `<div class="bar"><span style="width:${Math.min(100, 100 * d.probability)}%"></span></div>` +
+    `<p class="mut">${esc(d.canton)} · ${esc(d.provincia)} · ${esc(d.region)} · semana base ${esc(d.semana)} · modelo v${esc(d.model_version)}</p>` +
+    `<pre>${esc(JSON.stringify(d, null, 2))}</pre>`;
+}
+
+async function invalid() {
+  const r = await fetch("predict", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+  const d = await r.json();
+  const n = Array.isArray(d.detail) ? d.detail.length : 0;
+  document.getElementById("res").innerHTML =
+    `<p>HTTP <b>${r.status}</b>: la API rechazó el cuerpo vacío (${n} campos faltantes, validación Pydantic).</p>` +
+    `<pre>${esc(JSON.stringify(d.detail ? d.detail.slice(0, 3) : d, null, 2))}\n…</pre>`;
+}
+
+async function ranking() {
+  const r = await fetch("ranking?top=10"); const d = await r.json();
+  if (d.items.length) document.getElementById("semana").textContent = "(semana base " + d.items[0].semana + ")";
+  document.getElementById("rank").innerHTML = d.items.map((c, i) =>
+    `<tr><td>${i + 1}</td><td>${esc(c.canton)}</td><td>${esc(c.provincia)}</td><td>${esc(c.region)}</td><td class="num">${pct(c.probability)}</td></tr>`).join("");
+}
+
+document.getElementById("go").onclick = predict;
+document.getElementById("bad").onclick = invalid;
+health(); cantones(); ranking();
+</script>
+</body>
+</html>

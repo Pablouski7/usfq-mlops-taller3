@@ -111,3 +111,23 @@ def test_lifespan_rechaza_artefacto_alterado(tmp_path, monkeypatch):
     with pytest.raises(RuntimeError, match="Integridad del artefacto inválida"):
         with TestClient(app):
             pass
+
+
+def test_front_cantones_y_ranking():
+    """Front mínimo y endpoints de apoyo: coherentes con /predict/canton."""
+    with TestClient(app) as client:
+        r = client.get("/")
+        assert r.status_code == 200 and "text/html" in r.headers["content-type"]
+        assert "predict/canton" in r.text
+
+        lista = client.get("/cantones").json()
+        assert len(lista) == 221
+        assert {"canton_id", "canton", "provincia", "region", "semana"} <= set(lista[0])
+
+        rk = client.get("/ranking", params={"top": 221}).json()
+        probs = [it["probability"] for it in rk["items"]]
+        assert len(probs) == 221 and probs == sorted(probs, reverse=True)
+        top = rk["items"][0]
+        one = client.post("/predict/canton", json={"canton_id": top["canton_id"]}).json()
+        assert abs(one["probability"] - top["probability"]) < 1e-12
+        assert client.get("/ranking", params={"top": 0}).status_code == 422
