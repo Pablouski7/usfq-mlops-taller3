@@ -2,9 +2,14 @@
 
 **Autor:** Pablo Herrera · **Curso:** Universidad San Francisco de Quito (USFQ), MMIA 6024 *Machine Learning Operations* (MLOps)
 
-Este repositorio lleva a la nube el servicio reproducible de pronóstico semanal de afectación vial por cantón desarrollado en los Talleres 1 y 2. Mantiene una **arquitectura híbrida**: el entrenamiento, el versionamiento de datos con **DVC** y el registro en **MLflow** permanecen en entorno local (sin exponer datos crudos ni el store de MLflow en Git ni en el contenedor), mientras que el **bundle determinista del release** se almacena en **Google Cloud Storage (GCS) privado**, se verifica criptográficamente por **SHA-256** desde **GitHub Actions** con **Workload Identity Federation (WIF, sin llaves JSON)**, se construye y publica en **Artifact Registry** y se despliega en **Google Cloud Run por digest inmutable (`@sha256:...`)**. Para la entrega, el servicio es **público** (`allUsers` con `roles/run.invoker`, autorizado por el docente) y se puede probar sin credenciales.
+## Resumen
 
-> **Nota de trazabilidad del release:** todos los scripts y workflows leen dinámicamente el modelo, el número de versión (`v<N>`), los hashes y la ruta en GCS desde [`release/manifest.json`](release/manifest.json), sin fijar `v1` o `v2` en duro. El servicio desplegado en Cloud Run sirve `afectacion-vial-canton-semana` **`v2` (`@candidate`, `61` features SGR-only)** (`run_id` `70a4ccd3ed7b461c8128651649b5bb17`) desde [`https://taller3-api-xmovolkgva-uc.a.run.app`](https://taller3-api-xmovolkgva-uc.a.run.app) (revisión `taller3-api-00005-vsr`, desplegada por digest inmutable en el run de CD [`50716860833`](https://github.com/Pablouski7/usfq-mlops-taller3/actions/runs/50716860833) con acceso público y front web en la raíz; la revisión pública previa sin front `taller3-api-00004-tgh`, la revisión `v2` autenticada `taller3-api-00003-k9g` y la revisión `v1` `taller3-api-00002-zpk` se conservan para rollback).
+- **Qué es:** el servicio del [Taller 2](https://github.com/Pablouski7/usfq-mlops-taller2) desplegado en Google Cloud Run con CI/CD en GitHub Actions. Estima, para cada uno de los `221` cantones de Ecuador, la probabilidad calibrada de que la **semana siguiente** se registre al menos un evento con afectación vial en la SGR.
+- **Probarlo ahora (sin credenciales):** front web en [`https://taller3-api-xmovolkgva-uc.a.run.app/`](https://taller3-api-xmovolkgva-uc.a.run.app/) (estado del modelo, predicción por cantón, entrada inválida → `422` y top 10 de riesgo) y documentación interactiva en [`https://taller3-api-xmovolkgva-uc.a.run.app/docs`](https://taller3-api-xmovolkgva-uc.a.run.app/docs). La primera carga puede tardar unos segundos por arranque en frío.
+- **Origen:** proyecto del Taller 1, repositorio [`usfq-mlops-taller1`](https://github.com/Pablouski7/usfq-mlops-taller1), rama [`taller1-camino-b`](https://github.com/Pablouski7/usfq-mlops-taller1/tree/taller1-camino-b) (panel cantón-semana, que pronostica una semana antes en vez de clasificar eventos ya ocurridos como la primera formulación de `main`).
+- **Modelo servido: `v2`, no `v1`.** El test de `v1` (`2026-05..08`) ya se había visto en el Taller 1 y la ventana nueva para validarlo no existe (la capa pública de la SGR termina el `2026-09-01` y su servidor no respondió). `v2` se entrenó con la base histórica pública SGR `2010–2023` + lluvia ERA5 y se evaluó una sola vez en un test ciego `2022–2023`: `AP = 0.363` frente a `0.269` de la climatología cantonal (prevalencia `0.066`) y calibración `O/E = 1.08`. `v1` se conserva como revisión de rollback.
+- **Cadena de despliegue:** bundle determinista con SHA-256 en un bucket GCS privado → CI (pruebas de contrato y build) → CD con Workload Identity Federation (sin llaves) → imagen en Artifact Registry → Cloud Run **por digest inmutable** → smoke tests y linaje (`deploy_lineage.json`).
+- **Detalle adicional** (nota de trazabilidad del release y comandos de ejecución local): [`docs/DETALLE.md`](docs/DETALLE.md).
 
 ---
 
@@ -230,16 +235,7 @@ Ejecución de [`scripts/load_test.py`](scripts/load_test.py) contra el servicio 
 | 10 | 80 | 0 | 0.00% | 20.29 | 530.67 | 650.05 | 728.74 | 480.19 |
 | 20 | 80 | 0 | 0.00% | 35.32 | 515.08 | 951.93 | 1044.14 | 517.25 |
 
-Corrida posterior sobre la revisión con front (`taller3-api-00005-vsr`, 2026-12-20; [`evidence/cloud/load_cloud_rev5_front.md`](evidence/cloud/load_cloud_rev5_front.md)): `0.00%` errores en las `320` peticiones, con `c=1` `p50 = 144.19 ms` (igual que antes) pero con cola por arranque en frío en `c=20` (`p95 = 10.72 s`, `7.05 req/s`), el mismo fenómeno que se vio en `c=10` en la corrida autenticada. Se dejan las tres corridas para mostrar la variabilidad que introduce `--min-instances=0`.
-
-Corrida previa con el servicio autenticado (revisión `taller3-api-00003-k9g`, 2026-12-18, ID token OIDC; [`evidence/cloud/load_cloud_auth_v2.md`](evidence/cloud/load_cloud_auth_v2.md)):
-
-| Concurrencia | Peticiones | Errores | Tasa error (%) | Throughput (req/s) | p50 (ms) | p95 (ms) | p99 (ms) | Media (ms) |
-|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 1 | 80 | 0 | 0.00% | 6.92 | 135.92 | 204.68 | 241.26 | 144.50 |
-| 5 | 80 | 0 | 0.00% | 16.34 | 300.51 | 404.95 | 473.56 | 300.22 |
-| 10 | 80 | 0 | 0.00% | 7.45 | 409.04 | 8371.43 | 9783.51 | 1135.90 |
-| 20 | 80 | 0 | 0.00% | 30.25 | 761.63 | 967.71 | 1139.94 | 629.36 |
+Otras dos corridas (servicio autenticado del 2026-12-18 y revisión con front del 2026-12-20) dieron `0.00%` errores, pero con colas de 8 a 11 s en alguna concurrencia por arranque en frío (`--min-instances=0`); tablas en [`docs/DETALLE.md`](docs/DETALLE.md#corridas-adicionales-de-carga-en-cloud-run).
 
 ### Comparación local vs Cloud Run y análisis de concurrencia/escalado
 
@@ -318,37 +314,7 @@ gcloud run services update-traffic taller3-api \
 
 ---
 
-## Evidencias y ejecución local
-
-```bash
-# Verificar integridad del release y suite de pruebas CI (sin data/ ni MLflow)
-python scripts/prepare_release.py --verify-only
-pytest -m "not data and not mlflow" -v
-
-# Construir y ejecutar el contenedor localmente en el puerto 8080 (igual que Cloud Run)
-docker build -t taller3-api:local .
-docker run -d --rm --name t3-local-api -e PORT=8080 -p 8080:8080 taller3-api:local
-
-# Ejecutar smoke tests y prueba de carga locales
-python scripts/smoke_test.py --url http://127.0.0.1:8080 \
-  --output-json evidence/local/smoke_local.json --output-md evidence/local/smoke_local.md
-python scripts/load_test.py --url http://127.0.0.1:8080 --requests 80 --concurrencies 1,5,10,20 \
-  --output-json evidence/local/load_local.json --output-md evidence/local/load_local.md
-
-# Detener el contenedor local
-docker rm -f t3-local-api
-
-# Recolectar evidencias de Cloud Run tras el despliegue (requiere gcloud o ADC para describe/IAM)
-./scripts/cloud_evidence.sh            # servicio público (configuración de entrega)
-# Si el servicio vuelve a ser privado: smoke + carga con ID token (gcloud o ADC vía scripts/adc_id_token.py)
-CLOUD_RUN_ID_TOKEN="$(python scripts/adc_id_token.py)" ./scripts/cloud_evidence.sh --auth
-```
-
-La ficha completa del modelo (`v2 @candidate` entrenado con el histórico SGR `2010–2023` + ERA5 `2009–2023` y evaluación externa `2025–2026` SGR-only, más referencia histórica de `v1 @previous`) se conserva en [`docs/MODEL_CARD.md`](docs/MODEL_CARD.md).
-
----
-
-### Fuentes de datos y condiciones de uso
+## Fuentes de datos y condiciones de uso
 
 Este proyecto utiliza datos públicos de la **Secretaría de Gestión de Riesgos (SGR)** —tanto el servicio ArcGIS `EVENT_ADV_HOST` (`https://sgrportal.gestionderiesgos.gob.ec/server/rest/services/Hosted/EVENT_ADV_HOST/FeatureServer/0`) como la base histórica `2010–2023` con la que se entrenó `v2` (`Base_Eventos_2010_2023.xlsx`, enlace público Nextcloud `https://nube.gestionderiesgos.gob.ec/index.php/s/TsitSZMBbzgEZtS/download`)— y del **Ministerio de Infraestructura y Transporte (MIT)** —capa «Eventos Adversos» de la Red Vial Estatal, de acceso público y gratuito en `https://services6.arcgis.com/7VeuPjsMUY1CwfEq/arcgis/rest/services/Eventos_Adversos/FeatureServer/0` (ítem ArcGIS Online `ee838fd5d8fc4e17a8152b3f1c8bd079`)—. Ninguna de estas fuentes declara una licencia explícita en sus metadatos (`licenseInfo`, `accessInformation` y `copyrightText` vacíos en el caso del MIT; sin términos en el Nextcloud de la SGR ni publicación de estas capas en `datosabiertos.gob.ec`), por lo que **este repositorio no redistribuye los datos crudos**. Los archivos se obtienen directamente desde sus URL oficiales mediante el script de descarga incluido en el proyecto y su integridad se verifica contra sus hashes criptográficos **SHA-256** registrados en el manifiesto del repositorio (excluyendo además cualquier campo con datos personales en el procesamiento).
 
